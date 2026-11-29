@@ -13,7 +13,7 @@ for (const [k, v] of Object.entries(process.env)) {
 }
 
 const { Store, OUTSIDE, durationMin } = await import("./lib/store.js");
-const { learn, score, LIKE_FACTOR, tossEffect, REASONS, sourceMatch, hasBlockedWord } = await import("./lib/learn.js");
+const { learn, score, pickDiverse, LIKE_FACTOR, tossEffect, REASONS, sourceMatch, hasBlockedWord } = await import("./lib/learn.js");
 const { translateTitles } = await import("./lib/translate.js");
 const { discover, checkPage, cleanDate, hasCredentials, MODEL, LANGS } = await import("./lib/discover.js");
 const { demoItems, DEMO_THEMES } = await import("./lib/demo.js");
@@ -252,7 +252,10 @@ function maybeRefresh(reason, force = false) {
 const pub = (i) => ({ ...i });
 function nextPage(n = PAGE, maxMin = 0) {
   const fits = (i) => !maxMin || (durationMin(i.duration) ?? Infinity) <= maxMin; // « J'ai X minutes »
-  const fresh = S().items.filter((i) => i.status === "new" && fits(i)).sort((a, b) => score(S(), b) - score(S(), a)).slice(0, n);
+  const pool = S().items.filter((i) => i.status === "new" && fits(i));
+  // Les 10 derniers servis : la page suivante évite de leur ressembler (thème, source, format).
+  const recent = S().items.filter((i) => i.shownAt).sort((a, b) => b.shownAt.localeCompare(a.shownAt)).slice(0, 10);
+  const fresh = pickDiverse(S(), pool, n, recent);
   const now = new Date().toISOString();
   fresh.forEach((i) => { i.status = "shown"; i.shownAt = now; });
   U().store.save();
@@ -262,12 +265,15 @@ function nextPage(n = PAGE, maxMin = 0) {
 // Déjà vu (signalé par le client lors d'une visite précédente) : quitte le fil au chargement suivant,
 // Tout part, même ce que tu as gardé ou aimé : on le retrouve dans Gardés (et Gardés › Aimés).
 const stays = (i) => !i.seenAt;
+// Ordre au chargement : d'abord ce qui n'est jamais passé à l'écran, puis ce qui n'a été qu'entrevu,
+// et dans chaque groupe les mieux notés en premier. Le déjà-vu ne reste donc plus en haut.
 function streamView() {
-  const since = Date.now() - 3 * 86400e3;
+  const since = Date.now() - 3 * 86400e3, now = Date.now();
   return S().items
     .filter((i) => i.shownAt && stays(i) && Date.parse(i.shownAt) >= since && ["shown", "keep"].includes(i.status))
-    .sort((a, b) => a.shownAt.localeCompare(b.shownAt));
+    .sort((a, b) => (a.glimpses || 0) - (b.glimpses || 0) || score(S(), b, now) - score(S(), a, now));
 }
+const GLIMPSE_LIMIT = 2; // entrevu lors de 2 visites sans s'y arrêter : compte comme vu
 const SEEN_DAYS = 7;
 function seenView() {
   const since = Date.now() - SEEN_DAYS * 86400e3;
@@ -294,12 +300,19 @@ const routes = [
   ["GET", /^\/api\/stream$/, () => ({ items: streamView().map(pub), ...status() })],
   // Onglet « Déjà vu » : ce que tu as vu ces 7 derniers jours.
   ["GET", /^\/api\/seen$/, () => seenView().map(pub)],
-  // Le client signale les posts vus (sortis par le haut de l'écran) : ils ne reviendront plus dans le fil.
+  // Le client signale les posts vus (regardés au moins 1 s) : ils ne reviendront plus dans le fil.
+  // `glimpsed` : passés à l'écran sans qu'on s'y arrête (un par visite). Ils descendent dans l'ordre du fil,
+  // et au bout de GLIMPSE_LIMIT visites ils comptent comme vus.
   ["POST", /^\/api\/items\/seen$/, (m, body) => {
-    const ids = new Set(Array.isArray(body.ids) ? body.ids.slice(0, 200).map(String) : []);
+    const list = (a) => new Set(Array.isArray(a) ? a.slice(0, 200).map(String) : []);
+    const ids = list(body.ids), glimpsed = list(body.glimpsed);
     const now = new Date().toISOString();
     let n = 0;
-    for (const it of S().items) if (ids.has(it.id) && !it.seenAt) { it.seenAt = now; n++; }
+    for (const it of S().items) {
+      if (it.seenAt) continue;
+      if (glimpsed.has(it.id) && !ids.has(it.id)) { it.glimpses = (it.glimpses || 0) + 1; n++; if (it.glimpses >= GLIMPSE_LIMIT) it.seenAt = now; }
+      if (ids.has(it.id)) { it.seenAt = now; n++; }
+    }
     if (n) U().store.save();
     return { ok: true, marked: n };
   }],

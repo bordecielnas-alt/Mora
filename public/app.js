@@ -283,21 +283,22 @@ async function loadNewest() {
   state.exhausted = false;
   await loadMore();
 }
-// « Déjà vu » : une carte est vue quand elle sort entièrement par le haut de l'écran pendant que tu
-// descends, après être restée au moins 1 s à moitié visible (un survol rapide ne compte pas).
-// Une vidéo lancée compte aussi. La carte reste affichée pendant cette visite et quitte le fil au
-// prochain chargement (gardée ou aimée, on la retrouve dans Gardés). Le serveur garde la date pour l'onglet « Déjà vu ».
-const SEEN_DWELL = 1000;
+// « Déjà vu » : une carte est vue dès qu'elle est restée au moins 1 s à moitié visible, puis qu'elle
+// quitte l'écran (dans un sens ou dans l'autre) ou que tu fermes l'app. Une vidéo lancée compte aussi.
+// Une carte juste entrevue (survol rapide) est signalée à part : elle descend dans le fil au prochain
+// chargement, et après deux visites comme ça elle compte comme vue. La carte reste affichée pendant cette
+// visite et quitte le fil au prochain chargement (gardée ou aimée, on la retrouve dans Gardés).
+const SEEN_DWELL = 1000, GLIMPSE_MS = 300;
 const seenSent = new Set(), seenQueue = new Set(), seenTimers = new Map(), dwelt = new Set();
-function markSeen(id) { if (id && !seenSent.has(id)) { seenSent.add(id); seenQueue.add(id); } }
-let lastTop = 0, scrollingDown = false;
-$("main").addEventListener("scroll", () => { const t = $("main").scrollTop; if (t !== lastTop) scrollingDown = t > lastTop; lastTop = t; }, { passive: true });
+const glimpseSent = new Set(), glimpseQueue = new Set(), glimpseTimers = new Map();
+function markSeen(id) { if (id && !seenSent.has(id)) { seenSent.add(id); seenQueue.add(id); glimpseQueue.delete(id); } }
 function flushSeen(beacon = false) {
-  if (!seenQueue.size) return;
-  const ids = [...seenQueue]; seenQueue.clear();
-  const body = JSON.stringify({ ids });
+  if (beacon) dwelt.forEach(markSeen); // on ferme l'app : ce que tu as regardé compte comme vu
+  if (!seenQueue.size && !glimpseQueue.size) return;
+  const ids = [...seenQueue], glimpsed = [...glimpseQueue]; seenQueue.clear(); glimpseQueue.clear();
+  const body = JSON.stringify({ ids, glimpsed });
   if (beacon && navigator.sendBeacon) navigator.sendBeacon("/api/items/seen", new Blob([body], { type: "application/json" }));
-  else api("/items/seen", { method: "POST", body: { ids } }).catch(() => ids.forEach((i) => seenQueue.add(i)));
+  else api("/items/seen", { method: "POST", body: { ids, glimpsed } }).catch(() => { ids.forEach((i) => seenQueue.add(i)); glimpsed.forEach((i) => glimpseQueue.add(i)); });
 }
 const seenObs = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
   for (const e of entries) {
@@ -305,11 +306,13 @@ const seenObs = "IntersectionObserver" in window ? new IntersectionObserver((ent
     if (e.isIntersecting && e.intersectionRatio >= 0.5) {
       // au moins 1 s à moitié visible : la carte a vraiment été regardée
       if (!dwelt.has(id) && !seenTimers.has(id)) seenTimers.set(id, setTimeout(() => { seenTimers.delete(id); dwelt.add(id); }, SEEN_DWELL));
+      // 0,3 s : juste entrevue
+      if (!glimpseSent.has(id) && !glimpseTimers.has(id)) glimpseTimers.set(id, setTimeout(() => { glimpseTimers.delete(id); glimpseSent.add(id); if (!seenSent.has(id)) glimpseQueue.add(id); }, GLIMPSE_MS));
     } else {
       clearTimeout(seenTimers.get(id)); seenTimers.delete(id);
-      // sortie complète par le haut en descendant, après avoir été regardée : vue
-      const gone = !e.isIntersecting && e.rootBounds && e.boundingClientRect.bottom <= e.rootBounds.top + 1;
-      if (gone && scrollingDown && dwelt.has(id)) markSeen(id);
+      clearTimeout(glimpseTimers.get(id)); glimpseTimers.delete(id);
+      // regardée puis sortie de l'écran : vue
+      if (!e.isIntersecting && dwelt.has(id)) markSeen(id);
     }
   }
 }, { root: $("main"), threshold: [0, 0.5] }) : null;

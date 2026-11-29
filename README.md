@@ -84,11 +84,16 @@ En mode local, la connexion est celle de Claude Code : si tu utilises déjà Cla
 - **Pour toi** : le fil. Les propositions sont classées selon ce que tu as aimé, gardé ou masqué. Touche l'image (ou le titre)
   pour ouvrir le contenu dans un nouvel onglet, double-tape l'image pour l'aimer. « Pas pour moi » le retire du fil ; tu peux dire
   pourquoi (déjà vu, trop long, source bof, sujet hors cible, trop basique), et le feed n'ajuste alors que ce qui compte.
-  **Déjà vu** : une carte compte comme vue quand elle sort par le haut de l'écran pendant que tu descends, après être restée
-  au moins une seconde à moitié visible (un survol rapide ne compte pas) ; une vidéo lancée compte aussi. Elle ne disparaît
+  **Déjà vu** : une carte compte comme vue quand elle est restée au moins une seconde à moitié visible puis quitte l'écran
+  (ou que tu fermes l'app) ; une vidéo lancée compte aussi. Une carte juste survolée descend dans le fil à la visite suivante,
+  et compte comme vue au bout de deux survols. À l'ouverture, ce que tu n'as jamais vu passe toujours en premier. Elle ne disparaît
   pas sous ton doigt : elle quitte le fil au prochain chargement, même si tu l'as gardée ou aimée : tu la retrouves
   dans **Gardés** ou **Gardés › Aimés** (où les vidéos se lisent aussi). L'onglet « Déjà vu »,
   à côté de « Nouveautés », retrouve tout ce que tu as vu ces 7 derniers jours.
+  **Diversité** : un ♥ oriente le fil sans l'enfermer. Son effet est modéré et diminue à mesure qu'un thème ou une source
+  est déjà très aimé ; chaque page de 5 mélange les thèmes et les sources, et environ une place sur cinq va à un contenu
+  tiré au hasard hors de ce que la page montre déjà. L'IA est aussi priée de chercher des angles et des idées nouvelles
+  plutôt que des copies de ce que tu as aimé.
   Les shorts s'affichent en format vertical. Les vidéos YouTube, Vimeo et TikTok se lisent directement dans l'app :
   elles se lancent toutes seules quand elles arrivent à l'écran et s'arrêtent quand elles en sortent (réglable dans
   Réglages › Apparence). Les navigateurs imposent le muet tant qu'on n'a pas touché la page : après le premier

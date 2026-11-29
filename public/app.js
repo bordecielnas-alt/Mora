@@ -624,6 +624,7 @@ function renderPrefs() {
   const mixTotal = () => MIX.reduce((n, [k]) => n + (p.mix[k] || 0), 0) || 1;
   const mixPct = (k) => Math.round(((p.mix[k] || 0) / mixTotal()) * 100);
   const nativeLbl = () => `${LANG_FR[p.lang]} ${p.nativeShare} % · Anglais ${100 - p.nativeShare} %`;
+  const recentLbl = () => p.recent >= 100 ? "Seulement du récent (moins d’un mois)" : p.recent <= 0 ? "Peu importe l’âge" : `${p.recent} % de moins d’un mois · ${100 - p.recent} % plus ancien`;
   const bubbleLbl = () => p.bubble ? `${p.bubble} % de contenus hors de tes centres d’intérêt` : "Seulement tes thèmes";
   $("#searchPrefs").innerHTML = `
     <div class="pref"><label for="pLang">Langue des contenus</label>
@@ -635,6 +636,10 @@ function renderPrefs() {
     <div class="pref"><label>Formats recherchés</label>
       <p class="small">Le poids de chaque format dans les recherches. Mets un format à 0 pour ne plus en recevoir.</p>
       ${MIX.map(([k, l]) => `<div class="mixrow"><span>${l}</span><input type="range" min="0" max="100" step="5" data-mix="${k}" value="${p.mix[k] || 0}" aria-label="${l}"><span class="mono" data-mixv="${k}">${mixPct(k)} %</span></div>`).join("")}</div>
+    <div class="pref"><label for="pRecent">Part de récent</label>
+      <p class="small">Combien de contenus publiés il y a moins d’un mois. Le reste peut être plus ancien : des classiques, des dossiers de fond qui valent toujours le coup.</p>
+      <input type="range" id="pRecent" min="0" max="100" step="10" value="${p.recent ?? 70}">
+      <div class="ends"><span id="recentLbl" class="mono">${recentLbl()}</span></div></div>
     <div class="pref"><label for="pBubble">Sortir de ma bulle</label>
       <p class="small">Une part de contenus choisis hors de tes thèmes, pour découvrir autre chose. Ils apparaissent avec le thème «&nbsp;Hors bulle&nbsp;».</p>
       <input type="range" id="pBubble" min="0" max="50" step="5" value="${p.bubble}">
@@ -659,6 +664,9 @@ function renderPrefs() {
     r.onchange = () => savePrefs({ mix: { ...p.mix } });
   });
   box.querySelectorAll("[data-depth]").forEach((b) => (b.onclick = () => { savePrefs({ depth: b.dataset.depth }); p.depth = b.dataset.depth; renderPrefs(); }));
+  const rec = box.querySelector("#pRecent");
+  rec.oninput = () => { p.recent = Number(rec.value); box.querySelector("#recentLbl").textContent = recentLbl(); };
+  rec.onchange = () => savePrefs({ recent: Number(rec.value) });
   const bub = box.querySelector("#pBubble");
   bub.oninput = () => { p.bubble = Number(bub.value); box.querySelector("#bubbleLbl").textContent = bubbleLbl(); };
   bub.onchange = () => savePrefs({ bubble: Number(bub.value) });

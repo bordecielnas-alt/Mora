@@ -112,6 +112,10 @@ En mode local, la connexion est celle de Claude Code : si tu utilises déjà Cla
   - **Mes règles** : mots-clés interdits, sources bloquées, sources épinglées (suivies en priorité) ;
   - **Langue des contenus** : la langue d'origine à privilégier (pas des traductions), et un curseur pour le mélange avec l'anglais (par exemple 90 % français, 10 % anglais) ;
   - **Formats recherchés** : le poids des articles, vidéos, shorts (vidéos courtes verticales : YouTube Shorts, TikTok, Reels) et podcasts dans les recherches ;
+  - **Part de récent** : combien de contenus publiés il y a moins d'un mois (70 % au départ). Le reste peut être plus
+    ancien : classiques, dossiers de fond. Dans le fil, le récent remonte un peu et ce qui a plus d'un an descend un peu.
+    La date de publication est lue sur la page (balises, données de la page, YouTube, Spotify), sinon donnée par l'IA,
+    sinon tirée de l'adresse (/2026/11/12/…). Quand aucune ne marche, la carte dit « Date de publication inconnue ».
   - **Sortir de ma bulle** : la part de contenus choisis hors de tes thèmes (marqués « Hors bulle ») ;
   - **Apparence** : clair, sombre ou automatique, la palette de couleurs, et la lecture auto des vidéos ;
   - **Masqués** : ce que tu as masqué ces 15 derniers jours, avec « Remettre » pour le replacer dans ton fil.

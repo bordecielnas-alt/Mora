@@ -126,6 +126,10 @@ L'apprentissage : chaque ♥ augmente le poids du thème, du format et de la sou
 Ces poids servent à classer le fil et sont donnés à l'IA, avec tes derniers contenus gardés et masqués (et tes notes),
 pour orienter la recherche suivante.
 
+## Sources directes
+
+Dans Réglages › Sources directes, ajoute des subreddits ou des chaînes YouTube que tu veux suivre, et range chacun dans un de tes thèmes. Toutes les 3 heures, Mora prend leurs meilleures nouveautés (3 au plus par source : les posts Reddit les mieux notés de la semaine, les dernières vidéos de la chaîne) et les met dans ton fil, à côté de ce que trouve l’IA. Ça ne consomme rien de ton abonnement Claude, et l’apprentissage marche comme pour le reste. La connexion Reddit (Réglages › Connexions) est partagée avec Mora Nuit, mais les sources et les goûts de chaque mode restent séparés.
+
 ## Mora Nuit
 
 La lune en haut de Mora ouvre **Mora Nuit** : un fil à part pour les mèmes, les GIF et les vidéos courtes, en plein écran, un contenu par écran (comme une appli de vidéos courtes). Tout y est séparé de Mora : ses j’aime, son historique, ses goûts appris et ses stats restent dans `data/nuit.json` et ne touchent jamais ton fil principal.
@@ -134,7 +138,8 @@ La lune en haut de Mora ouvre **Mora Nuit** : un fil à part pour les mèmes, le
 - **Le temps par jour** : de 10 à 90 minutes, compté seulement quand Nuit est à l’écran. Une fois écoulé, Nuit se coupe jusqu’à 4 h du matin. Baisser la limite compte tout de suite ; la relever ne compte qu’à partir du lendemain.
 - **La procédure d’urgence** : quand le temps est écoulé, tu peux recopier une phrase et attendre 60 secondes pour gagner 10 minutes, 2 fois par jour au plus. Chaque urgence est notée, avec son heure, dans les stats de Nuit.
 - **Le contenu** vient de Reddit (subreddits réglables dans Nuit › Réglages), sans passer par Claude : ça ne consomme rien de ton abonnement. Double-tape pour aimer, le visage triste pour « pas pour moi ».
-- **Si Reddit bloque l’accès** (message « réponse 403 » ou « 429 » dans les réglages de Nuit) : crée une appli gratuite sur <https://www.reddit.com/prefs/apps> (type « script »), puis mets son identifiant et son secret dans `.env` (`MORA_REDDIT_ID` et `MORA_REDDIT_SECRET`) et relance.
+- **Chaînes YouTube** : dans Nuit › Réglages, ajoute une chaîne par son @pseudo ou son lien : ses Shorts récents arrivent dans le fil, lus dans l’app.
+- **Si Reddit bloque l’accès** (message « réponse 403 » ou « 429 ») : connecte Reddit dans Réglages › Connexions (dans Mora ou dans Nuit, c’est la même connexion). Il faut créer une appli gratuite sur <https://www.reddit.com/prefs/apps> (type « script », adresse de redirection `http://localhost`) et recopier son identifiant et son secret. Mora vérifie la connexion avant de l’enregistrer. Les variables `MORA_REDDIT_ID` et `MORA_REDDIT_SECRET` du conteneur marchent toujours, si tu préfères.
 - **Code oublié** : arrête Mora, ouvre `data/nuit.json` et remplace la ligne `"pin": {…}` par `"pin": null`. Tu choisiras un nouveau code à la prochaine ouverture.
 
 ## Sur ton téléphone
@@ -162,6 +167,8 @@ lib/demo.js        contenus d'exemple du mode démo
 lib/translate.js   traduction en français des anciens titres
 lib/usage.js       consommation de jetons de chaque appel à Claude (onglet Stats)
 lib/nuit.js        Mora Nuit : stockage à part (nuit.json), Reddit, code, temps quotidien, urgences
+lib/links.js       connexions aux réseaux (Reddit, YouTube), partagées par Mora et Nuit (links.json)
+lib/sources.js     sources directes du fil Mora (subreddits, chaînes YouTube), sans Claude
 public/            interface (PWA : manifest + service worker, login.html ; nuit.html/js/css pour Mora Nuit, vendor/hls.js pour les vidéos)
 Dockerfile         image Docker (+ docker/entrypoint.sh)
 unraid/mora.xml    modèle de conteneur Unraid

@@ -892,7 +892,7 @@ function showTab(v) {
   pickVideo();
   $("main").scrollTop = 0;
   if (v === "tri") checkSentinel();
-  if (v === "themes") { loadAccount(); loadHidden(); loadMe(); }
+  if (v === "themes") { loadAccount(); loadHidden(); loadMe(); loadDirect(); }
   if (v === "stats") loadStats();
   if (v === "feed" && state.keptSeg === "liked") loadLiked();
   if (v === "quest") { loadQuests(); setTimeout(() => $("#questIn").focus(), 50); }
@@ -1136,4 +1136,48 @@ async function checkVersion(serverVersion) {
     for (const k of (await caches?.keys()) || []) await caches.delete(k);
   } catch {}
   location.reload();
+}
+
+/* ---------------- Réglages : sources directes et connexions ---------------- */
+async function loadDirect() {
+  try { renderDirect(await api("/sources")); } catch (e) { $("#directBlock").innerHTML = `<p class="small">${esc(e.message)}</p>`; }
+}
+function renderDirect(d) {
+  const box = $("#directBlock");
+  const opts = d.themes.map((t) => `<option>${esc(t)}</option>`).join("");
+  box.innerHTML = `<div class="themes">${d.sources.map((s) => `<span title="Rangé dans ${esc(s.theme)}">${esc(s.label)} <small class="muted">→ ${esc(s.theme)}</small><button aria-label="Retirer ${esc(s.label)}" data-k="${esc(s.key)}">×</button></span>`).join("") || `<p class="small">Aucune source pour l’instant.</p>`}</div>
+    <form class="direct-form" id="directForm">
+      <select id="dKind" aria-label="Réseau"><option value="reddit">Reddit</option><option value="youtube">YouTube</option></select>
+      <input id="dIn" placeholder="ex. AskHistorians" autocomplete="off" aria-label="Subreddit ou chaîne">
+      <select id="dTheme" aria-label="Thème">${opts}</select>
+      <button class="btn" type="submit">Ajouter</button></form>
+    ${d.error ? `<p class="small">Dernier souci : ${esc(d.error.message)}</p>` : d.at ? `<p class="small">Dernière passe : ${new Date(d.at).toLocaleString("fr-FR")}.</p>` : ""}`;
+  $("#dKind").onchange = (e) => ($("#dIn").placeholder = e.target.value === "reddit" ? "ex. AskHistorians" : "@pseudo ou lien de la chaîne");
+  box.querySelectorAll("[data-k]").forEach((b) => (b.onclick = async () => { try { renderDirect(await api(`/sources/${encodeURIComponent(b.dataset.k)}`, { method: "DELETE" })); toast("Source retirée"); } catch (e) { toast(e.message); } }));
+  $("#directForm").onsubmit = async (e) => {
+    e.preventDefault(); const v = $("#dIn").value.trim(); if (!v) return;
+    const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "…";
+    try { const r = await api("/sources", { method: "POST", body: { kind: $("#dKind").value, input: v, theme: $("#dTheme").value } }); renderDirect(r); toast(`${r.added.label} ajoutée : ses nouveautés arrivent dans ton fil.`); }
+    catch (err) { toast(err.message); btn.disabled = false; btn.textContent = "Ajouter"; }
+  };
+  renderLinks(d.links);
+}
+function renderLinks(links) {
+  const r = links?.reddit, box = $("#linksBlock");
+  box.innerHTML = `<div class="pref"><label>Reddit</label>
+    <p class="small">${r ? (r.from === "env" ? `Connecté par la configuration du serveur (${esc(r.id)}).` : `Connecté (${esc(r.id)}).`) : "Pas connecté. Reddit peut bloquer l’accès sans clé : connecte-le si tes sources Reddit ne donnent rien."}</p>
+    ${r?.from === "app" ? `<button class="btn ghost" id="lkOff" type="button">Déconnecter Reddit</button>` : ""}
+    <details ${r ? "" : "open"}><summary class="small">${r ? "Changer les identifiants" : "Connecter Reddit (5 minutes, gratuit)"}</summary>
+      <ol class="small"><li>Ouvre <a href="https://www.reddit.com/prefs/apps" target="_blank" rel="noopener">reddit.com/prefs/apps</a> et clique « create another app ».</li>
+      <li>Nom : Mora. Type : <b>script</b>. Adresse de redirection : <code>http://localhost</code>.</li>
+      <li>Copie l’identifiant (sous le nom de l’appli) et le secret ici.</li></ol>
+      <form class="addtheme" id="lkForm"><input id="lkId" placeholder="identifiant" autocomplete="off"><input id="lkSecret" type="password" placeholder="secret" autocomplete="off"><button class="btn" type="submit">Connecter</button></form></details></div>
+    <div class="pref"><label>YouTube</label><p class="small">Rien à connecter : les chaînes se lisent par leurs flux publics.</p></div>`;
+  const save = async (body) => renderLinks(await api("/links", { method: "PATCH", body }));
+  const off = $("#lkOff"); if (off) off.onclick = () => save({ reddit: null }).then(() => toast("Reddit déconnecté")).catch((e) => toast(e.message));
+  $("#lkForm").onsubmit = async (e) => {
+    e.preventDefault(); const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "Vérification…";
+    try { await save({ reddit: { id: $("#lkId").value, secret: $("#lkSecret").value } }); toast("Reddit connecté"); }
+    catch (err) { toast(err.message); btn.disabled = false; btn.textContent = "Connecter"; }
+  };
 }

@@ -339,3 +339,13 @@ h2.h3{margin-top:22px;font-size:17px}
 .media iframe.embed.ready{opacity:1;background:#000}
 .pubinfo b{font-weight:600;color:var(--ink)}
 .pubinfo .host{opacity:.8}
+
+/* Sources directes et connexions */
+.direct-form{display:grid;grid-template-columns:auto 1fr;gap:8px}
+.direct-form input,.direct-form select{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;background:var(--bg);color:var(--ink);min-width:0}
+.direct-form .btn{grid-column:1/-1}
+#directBlock .themes small{color:var(--muted);font-size:12px}
+#linksBlock details summary{cursor:pointer}
+#linksBlock ol{padding-left:18px;margin:8px 0;display:flex;flex-direction:column;gap:4px}
+#linksBlock code{font-family:var(--f-mono);font-size:12px;background:var(--sunk);padding:1px 5px;border-radius:4px}
+#linksBlock .addtheme{flex-wrap:wrap}

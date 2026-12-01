@@ -126,6 +126,17 @@ L'apprentissage : chaque ♥ augmente le poids du thème, du format et de la sou
 Ces poids servent à classer le fil et sont donnés à l'IA, avec tes derniers contenus gardés et masqués (et tes notes),
 pour orienter la recherche suivante.
 
+## Mora Nuit
+
+La lune en haut de Mora ouvre **Mora Nuit** : un fil à part pour les mèmes, les GIF et les vidéos courtes, en plein écran, un contenu par écran (comme une appli de vidéos courtes). Tout y est séparé de Mora : ses j’aime, son historique, ses goûts appris et ses stats restent dans `data/nuit.json` et ne touchent jamais ton fil principal.
+
+- **Le code** : choisi à la première ouverture (4 à 8 chiffres). C’est un frein pour toi, pas une vraie sécurité. Nuit se reverrouille après 10 minutes sans activité, ou avec le cadenas.
+- **Le temps par jour** : de 10 à 90 minutes, compté seulement quand Nuit est à l’écran. Une fois écoulé, Nuit se coupe jusqu’à 4 h du matin. Baisser la limite compte tout de suite ; la relever ne compte qu’à partir du lendemain.
+- **La procédure d’urgence** : quand le temps est écoulé, tu peux recopier une phrase et attendre 60 secondes pour gagner 10 minutes, 2 fois par jour au plus. Chaque urgence est notée, avec son heure, dans les stats de Nuit.
+- **Le contenu** vient de Reddit (subreddits réglables dans Nuit › Réglages), sans passer par Claude : ça ne consomme rien de ton abonnement. Double-tape pour aimer, le visage triste pour « pas pour moi ».
+- **Si Reddit bloque l’accès** (message « réponse 403 » ou « 429 » dans les réglages de Nuit) : crée une appli gratuite sur <https://www.reddit.com/prefs/apps> (type « script »), puis mets son identifiant et son secret dans `.env` (`MORA_REDDIT_ID` et `MORA_REDDIT_SECRET`) et relance.
+- **Code oublié** : arrête Mora, ouvre `data/nuit.json` et remplace la ligne `"pin": {…}` par `"pin": null`. Tu choisiras un nouveau code à la prochaine ouverture.
+
 ## Sur ton téléphone
 
 Mets `HOST=0.0.0.0` dans `.env`, relance, puis ouvre `http://<IP-de-ton-ordinateur>:3000` sur le téléphone (même Wi-Fi).
@@ -150,7 +161,8 @@ lib/discover.js    recherche via clé API (option) + image d'aperçu des pages
 lib/demo.js        contenus d'exemple du mode démo
 lib/translate.js   traduction en français des anciens titres
 lib/usage.js       consommation de jetons de chaque appel à Claude (onglet Stats)
-public/            interface (PWA : manifest + service worker, login.html)
+lib/nuit.js        Mora Nuit : stockage à part (nuit.json), Reddit, code, temps quotidien, urgences
+public/            interface (PWA : manifest + service worker, login.html ; nuit.html/js/css pour Mora Nuit, vendor/hls.js pour les vidéos)
 Dockerfile         image Docker (+ docker/entrypoint.sh)
 unraid/mora.xml    modèle de conteneur Unraid
 ```

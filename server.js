@@ -22,6 +22,7 @@ const { recordUsage, usageSummary } = await import("./lib/usage.js");
 const account = await import("./lib/account.js");
 const { als, current } = await import("./lib/context.js");
 const { Auth } = await import("./lib/auth.js");
+const { nuitRoutes, flushNuit } = await import("./lib/nuit.js");
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -300,6 +301,8 @@ function status() {
 
 const routes = [
   ["GET", /^\/api\/status$/, () => status()],
+  // Mora Nuit : routes et stockage à part (lib/nuit.js), aucune donnée partagée avec le fil principal.
+  ...nuitRoutes({ ctxOf: U, httpErr, log }),
   ["GET", /^\/api\/stream$/, () => ({ items: streamView().map(pub), ...status() })],
   // Onglet « Déjà vu » : ce que tu as vu ces 7 derniers jours.
   ["GET", /^\/api\/seen$/, () => seenView().map(pub)],
@@ -541,6 +544,7 @@ function serveStatic(req, res, pathname) {
   let p; try { p = decodeURIComponent(pathname); } catch { return send(res, 400, { error: "Adresse invalide" }); }
   if (p === "/") p = "/index.html";
   if (p === "/login") p = "/login.html";
+  if (p === "/nuit") p = "/nuit.html";
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC + path.sep)) return send(res, 403, { error: "Interdit" });
   fs.readFile(file, (err, buf) => {
@@ -597,7 +601,7 @@ async function authApi(req, res, pathname, body) {
     if (out.error) return reply(res, out);
     // Supprime ses données (fil, gardés, connexion Claude) : un compte supprimé ne laisse rien.
     const c = contexts.get(m[1]);
-    if (c) { c.claude.child?.kill(); clearTimeout(c.store.timer); contexts.delete(m[1]); }
+    if (c) { c.claude.child?.kill(); clearTimeout(c.store.timer); clearTimeout(c.nuit?.store.timer); contexts.delete(m[1]); }
     try { fs.rmSync(userDir(m[1]), { recursive: true, force: true }); } catch (e) { console.error("Suppression des données impossible :", e.message); }
     return send(res, 200, { ok: true });
   }
@@ -620,7 +624,7 @@ const server = http.createServer(async (req, res) => {
 
     if (!pathname.startsWith("/api/")) {
       // Pages : sans session, on montre l'écran de connexion.
-      const page = pathname === "/" || pathname === "/index.html";
+      const page = ["/", "/index.html", "/nuit", "/nuit.html"].includes(pathname);
       if (auth.enabled && !s && page) return redirect(res, "/login");
       if (pathname === "/login" || pathname === "/login.html") { if (!auth.enabled || s) return redirect(res, "/"); }
       return serveStatic(req, res, pathname);
@@ -634,7 +638,7 @@ const server = http.createServer(async (req, res) => {
     const route = routes.find(([method, re]) => method === req.method && re.test(pathname));
     if (!route) return send(res, 404, { error: "Route inconnue" });
     // Chaque requête tourne dans le contexte de son compte (ses données, sa connexion Claude).
-    const out = await als.run(s ? userCtx(s.user) : localCtx, () => route[2](pathname.match(route[1]), body));
+    const out = await als.run(s ? userCtx(s.user) : localCtx, () => route[2](pathname.match(route[1]), body, req.headers));
     if (out?.[RAW]) {
       res.writeHead(200, { "content-type": out.type, "cache-control": "no-store", "content-disposition": `attachment; filename="${out.filename}"` });
       return res.end(out.body);
@@ -658,7 +662,7 @@ server.listen(PORT, HOST, () => {
   setInterval(() => forEachUser(() => maybeRefresh("planifié")), 15 * 60e3).unref();
 });
 
-const flushAll = () => { localCtx?.store.flush(); for (const c of contexts.values()) c.store.flush(); };
+const flushAll = () => { localCtx?.store.flush(); flushNuit(localCtx); for (const c of contexts.values()) { c.store.flush(); flushNuit(c); } };
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { flushAll(); process.exit(0); });
 
 function loadDotEnv(file) {

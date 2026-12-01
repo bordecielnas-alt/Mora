@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr" data-nuit>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mora Nuit</title>
+<meta name="theme-color" content="#0B0A0F">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<meta name="mora-version" content="__MORA_VERSION__">
+<link rel="stylesheet" href="/nuit.css?v=__MORA_VERSION__">
+</head>
+<body>
+<!-- Barre du haut, posée sur le fil -->
+<header class="bar" id="bar" hidden>
+  <a class="brand" href="/" title="Revenir à Mora" aria-label="Revenir à Mora">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M24 20 L50 41 L76 20 V80 H58 L50 68 L42 80 H24 Z" fill="currentColor" stroke="currentColor" stroke-width="7" stroke-linejoin="round"/></svg>
+    <span>nuit</span>
+  </a>
+  <span class="clock" id="clock" title="Temps restant aujourd’hui"></span>
+  <nav class="barbtns">
+    <button class="ib" data-sheet="liked" aria-label="Mes j’aime" title="Mes j’aime"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-9.3-9.2C1.4 8.4 3.6 5 7 5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8C19.5 16.4 12 21 12 21z"/></svg></button>
+    <button class="ib" data-sheet="stats" aria-label="Stats" title="Stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20v-8M10 20V5M15 20v-6M20 20V9"/></svg></button>
+    <button class="ib" data-sheet="settings" aria-label="Réglages" title="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+    <button class="ib" id="lockBtn" aria-label="Verrouiller et revenir à Mora" title="Verrouiller et revenir à Mora"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+  </nav>
+</header>
+<div class="prolong" id="prolong" hidden>En prolongation · procédure d’urgence</div>
+
+<main class="feed" id="feed" hidden></main>
+
+<!-- Code (création ou déverrouillage) -->
+<section class="screen" id="gate" hidden>
+  <div class="card">
+    <div class="glyph"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M24 20 L50 41 L76 20 V80 H58 L50 68 L42 80 H24 Z" fill="currentColor" stroke="currentColor" stroke-width="7" stroke-linejoin="round"/></svg></div>
+    <h1>Mora <em>nuit</em></h1>
+    <p class="sub" id="gateSub"></p>
+    <form id="gateForm" autocomplete="off">
+      <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="code" aria-label="Code" autocomplete="off">
+      <input id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="encore une fois" aria-label="Confirme le code" hidden autocomplete="off">
+      <label id="limitRow" hidden>Temps par jour <select id="limitSel"></select></label>
+      <button class="btn" type="submit" id="gateBtn">Entrer</button>
+    </form>
+    <p class="err" id="gateErr"></p>
+    <a class="back" href="/">← Revenir à Mora</a>
+  </div>
+</section>
+
+<!-- Temps écoulé -->
+<section class="screen" id="lock" hidden>
+  <div class="card">
+    <div class="moon"></div>
+    <h1>C’est tout pour aujourd’hui.</h1>
+    <p class="sub" id="lockSub"></p>
+    <div id="emerg"></div>
+    <a class="btn ghost" href="/">Revenir à Mora</a>
+  </div>
+</section>
+
+<!-- Panneaux : j'aime, stats, réglages -->
+<section class="sheet" id="sheet" hidden>
+  <div class="sheethead"><h2 id="sheetTitle"></h2><button class="ib" id="sheetClose" aria-label="Fermer">✕</button></div>
+  <div class="sheetbody" id="sheetBody"></div>
+</section>
+
+<div class="toast" id="toast"></div>
+<script src="/vendor/hls.light.min.js?v=__MORA_VERSION__"></script>
+<script src="/nuit.js?v=__MORA_VERSION__" type="module"></script>
+</body>
+</html>

@@ -349,7 +349,10 @@ async function renderSettings(body) {
       <p class="small">Baisser compte tout de suite. Relever ne compte qu’à partir de demain. La journée repart à 4 h.${p.nextLimit ? ` En attente : ${p.nextLimit.min} min dès demain.` : ""}</p></div>
     <div class="block"><h3>Subreddits</h3><div class="chips" id="sSubs">${p.subs.map((s) => `<span class="chip">r/${esc(s)}<button data-s="${esc(s)}" aria-label="Retirer r/${esc(s)}">✕</button></span>`).join("")}</div>
       <form class="row" id="sAdd"><input id="sSub" placeholder="ajouter, ex. ProgrammerHumor" autocomplete="off"><button class="btn" type="submit">Ajouter</button></form>
-      ${info.lastError ? `<p class="small">Dernier souci Reddit : ${esc(info.lastError.message)}</p>` : ""}</div>
+      ${info.lastError ? `<p class="small">Dernier souci : ${esc(info.lastError.message)}</p>` : ""}</div>
+    <div class="block"><h3>Lemmy (sans clé)</h3><div class="chips" id="sLm">${p.lemmy.map((k) => `<span class="chip">c/${esc(k)}<button data-k="${esc(k)}" aria-label="Retirer ${esc(k)}">✕</button></span>`).join("") || `<span class="small">Aucune communauté.</span>`}</div>
+      <form class="row" id="sLmAdd"><input id="sLmIn" placeholder="communauté@instance, ex. memes@lemmy.world" autocomplete="off"><button class="btn" type="submit">Ajouter</button></form>
+      <p class="small">Lemmy est un réseau ouvert qui ressemble à Reddit, sans blocage ni clé.</p></div>
     <div class="block"><h3>Chaînes YouTube (Shorts)</h3><div class="chips" id="sYt">${p.yt.map((c) => `<span class="chip">▶ ${esc(c.name)}<button data-c="${esc(c.id)}" aria-label="Retirer ${esc(c.name)}">✕</button></span>`).join("") || `<span class="small">Aucune pour l’instant.</span>`}</div>
       <form class="row" id="sYtAdd"><input id="sYtIn" placeholder="@pseudo ou lien de la chaîne" autocomplete="off"><button class="btn" type="submit">Ajouter</button></form>
       <p class="small">Les Shorts récents de ces chaînes, sans clé ni compte.</p></div>
@@ -369,6 +372,8 @@ async function renderSettings(body) {
     try { const out = await api("/channels", { method: "POST", body: { input: v } }); st.info = { ...st.info, ...out }; toast(`${out.added.name} ajoutée.`); renderSettings(body); } catch (err) { quiet(err); btn.disabled = false; btn.textContent = "Ajouter"; }
   };
   wireLink(body, async (patch) => { st.info = { ...st.info, ...(await api("/links", { method: "PATCH", body: patch })) }; renderSettings(body); });
+  body.querySelectorAll("#sLm button").forEach((b) => (b.onclick = () => save({ lemmy: p.lemmy.filter((k) => k !== b.dataset.k) })));
+  $("#sLmAdd", body).onsubmit = (e) => { e.preventDefault(); const v = $("#sLmIn", body).value.trim(); if (v) save({ lemmy: [...p.lemmy, v] }); };
   $("#sNsfw", body).onchange = (e) => save({ nsfw: e.target.checked });
   $("#sPin", body).onsubmit = async (e) => { e.preventDefault(); try { await api("/pin", { method: "POST", body: { old: $("#sOld", body).value, pin: $("#sNew", body).value } }); toast("Code changé."); e.target.reset(); } catch (err) { quiet(err); } };
 }

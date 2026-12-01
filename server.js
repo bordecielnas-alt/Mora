@@ -29,7 +29,7 @@ const { collectDirect, DIRECT_HOURS } = await import("./lib/sources.js");
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
 const PAGE = 5;
-const RAW = Symbol("brut"); // réponse non-JSON (export Markdown)
+const RAW = Symbol.for("mora.raw"); // réponse non-JSON (export Markdown, images relayées par Nuit)
 const HIDDEN_DAYS = 15; // les contenus masqués restent visibles 15 jours dans Réglages
 const LOW_WATER = Number(process.env.MORA_MIN_PENDING || 8);        // relance une recherche sous ce seuil
 const REFRESH_HOURS = Number(process.env.MORA_REFRESH_HOURS || 6);
@@ -142,7 +142,9 @@ async function addFound(found, extra = {}) {
   });
   // Vérification des liens, 6 à la fois.
   const checks = [];
-  for (let k = 0; k < fresh.length; k += 6) checks.push(...(await Promise.all(fresh.slice(k, k + 6).map((r) => checkPage(r.url)))));
+  // Sources directes : liens Reddit / YouTube déjà sûrs, avec leur image ; on ne les revérifie pas (Reddit limite les appels).
+  const check = (r) => (r.skipCheck ? Promise.resolve({ ok: true, image: r.image || null, published: null }) : checkPage(r.url));
+  for (let k = 0; k < fresh.length; k += 6) checks.push(...(await Promise.all(fresh.slice(k, k + 6).map(check))));
   // Si presque tout échoue, c'est sans doute la connexion de l'ordinateur, pas les liens : on garde tout.
   const failed = checks.filter((c) => !c.ok).length;
   const trust = failed < Math.max(2, fresh.length * 0.6);
@@ -153,7 +155,7 @@ async function addFound(found, extra = {}) {
     if (trust && !c.ok) { log(`Lien écarté (${c.reason}) : ${raw.url}`); return; }
     // date de publication : celle de la page en priorité, sinon celle donnée par la recherche, sinon celle de l'adresse
     const published = c.published || cleanDate(raw.published) || urlDate(raw.url);
-    Object.assign(U().store.addItem({ ...raw, ...extra, image: c.image || null, published }), { foundAt: batchAt, batch: batchAt, datesChecked: DATES_V });
+    Object.assign(U().store.addItem({ ...raw, ...extra, image: c.image || raw.image || null, published }), { foundAt: batchAt, batch: batchAt, datesChecked: DATES_V });
     added++;
   });
   return added;
@@ -693,9 +695,9 @@ const server = http.createServer(async (req, res) => {
     const route = routes.find(([method, re]) => method === req.method && re.test(pathname));
     if (!route) return send(res, 404, { error: "Route inconnue" });
     // Chaque requête tourne dans le contexte de son compte (ses données, sa connexion Claude).
-    const out = await als.run(s ? userCtx(s.user) : localCtx, () => route[2](pathname.match(route[1]), body, req.headers));
+    const out = await als.run(s ? userCtx(s.user) : localCtx, () => route[2](pathname.match(route[1]), body, req.headers, new URL(req.url, "http://x")));
     if (out?.[RAW]) {
-      res.writeHead(200, { "content-type": out.type, "cache-control": "no-store", "content-disposition": `attachment; filename="${out.filename}"` });
+      res.writeHead(200, { "content-type": out.type, "cache-control": out.cache || "no-store", ...(out.filename ? { "content-disposition": `attachment; filename="${out.filename}"` } : {}) });
       return res.end(out.body);
     }
     send(res, 200, out);

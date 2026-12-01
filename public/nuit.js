@@ -277,6 +277,17 @@ function markSeen(id) {
   seenT = setTimeout(() => { const ids = seenBuf; seenBuf = []; api("/seen", { method: "POST", body: { ids } }).catch(() => {}); }, 1500);
 }
 
+// Image qui ne se charge pas : on essaie par le serveur (relais), puis l'aperçu, puis une carte avec le titre.
+const RELAY = /^https:\/\/([\w-]+\.)*(redd\.it|redditmedia\.com|imgur\.com|ytimg\.com)\//;
+document.addEventListener("error", (e) => {
+  const img = e.target; if (img.tagName !== "IMG" || !img.closest(".slide, .grid")) return;
+  const slide = img.closest(".slide"), i = slide?._item, src = img.getAttribute("src") || "";
+  const tried = (img._tried ||= new Set([src]));
+  const next = [RELAY.test(src) && "/api/nuit/img?u=" + encodeURIComponent(src), i && posterOf(i)].find((x) => x && !tried.has(x));
+  if (next) { tried.add(next); img.src = next; return; }
+  if (slide) { img.replaceWith(Object.assign(document.createElement("div"), { className: "noimg", textContent: i?.title || "Image indisponible" })); }
+}, true);
+
 // ---------- temps ----------
 // Un battement toutes les 15 s quand Nuit est à l'écran : c'est le serveur qui compte et qui coupe.
 function startTicking() {

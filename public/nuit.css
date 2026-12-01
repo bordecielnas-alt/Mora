@@ -126,3 +126,7 @@ label{display:flex;align-items:center;justify-content:space-between;gap:10px;col
   background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:14px;pointer-events:none;max-width:90vw}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion: reduce){.heartpop{animation:none;opacity:0}.toast{transition:none}}
+details summary{cursor:pointer}
+details ol{padding-left:18px;margin:8px 0;display:flex;flex-direction:column;gap:4px}
+details form{margin-top:6px}
+code{font-family:var(--f-mono);font-size:12px;background:var(--sunk);padding:1px 5px;border-radius:4px}

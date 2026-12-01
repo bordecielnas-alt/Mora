@@ -146,7 +146,7 @@ function slideHtml(i) {
   return `<div class="bgblur" style="background-image:url('${esc(poster).replace(/'/g, "%27")}')"></div>
     <div class="media ${i.type === "youtube" && m.w > m.h ? "yt-wide" : ""}">${inner}</div>
     <span class="tossnote">masqué · le fil en tiendra compte</span>
-    <div class="info"><div class="meta">r/${esc(i.sub)} <span>· ${typeLabel[i.type]} · ↑ ${fmtN(i.ups)}${i.demo ? " · exemple" : ""}</span></div><h3>${esc(i.title)}</h3></div>
+    <div class="info"><div class="meta">${esc(i.from || "r/" + i.sub)} <span>· ${typeLabel[i.type]} · ↑ ${fmtN(i.ups)}${i.demo ? " · exemple" : ""}</span></div><h3>${esc(i.title)}</h3></div>
     <div class="acts">
       <button class="act like ${i.liked ? "on" : ""}" aria-label="J’aime" aria-pressed="${i.liked}">${HEART}</button>
       ${vid ? `<button class="act snd" aria-label="Son">${st.sound ? SOUND_ON : SOUND_OFF}</button>` : ""}
@@ -242,6 +242,7 @@ function activate(el) {
     if (v) { v.muted = i.type === "gif" || !st.sound; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
   }
   el.querySelectorAll(".gal video").forEach((v) => v.play().catch(() => {}));
+  if (i.type === "youtube" && i.media.short) startYoutube(el, i); // Shorts : lecture directe, comme les vidéos Reddit
   const next = el.nextElementSibling; if (next?._item && ["video", "gif"].includes(next._item.type)) { const v = attachVideo(next, next._item); if (v) v.preload = "auto"; }
   // Recharge quand il ne reste que 3 contenus devant.
   const idx = st.items.findIndex((x) => x.id === i.id);
@@ -314,7 +315,7 @@ async function openSheet(name) {
 async function renderLiked(body) {
   const list = await api("/liked");
   if (!list.length) return (body.innerHTML = `<p class="small">Rien pour l’instant. Double-tape un contenu pour l’aimer.</p>`);
-  body.innerHTML = `<p class="small">${list.length} contenu${list.length > 1 ? "s" : ""}. Touche-en un pour le revoir.</p><div class="grid">${list.map((i, k) => `<button data-k="${k}" style="background-image:url('${esc(posterOf(i)).replace(/'/g, "%27")}')"><span>r/${esc(i.sub)}</span></button>`).join("")}</div>`;
+  body.innerHTML = `<p class="small">${list.length} contenu${list.length > 1 ? "s" : ""}. Touche-en un pour le revoir.</p><div class="grid">${list.map((i, k) => `<button data-k="${k}" style="background-image:url('${esc(posterOf(i)).replace(/'/g, "%27")}')"><span>${esc(i.from || "r/" + i.sub)}</span></button>`).join("")}</div>`;
   body.querySelectorAll(".grid button").forEach((b) => (b.onclick = () => {
     // Revoir : les j'aime deviennent un petit fil plein écran, à partir de celui touché.
     const items = list.slice(+b.dataset.k);
@@ -337,7 +338,7 @@ async function renderStats(body) {
       <li><span>Procédures d’urgence</span><span>${s.month.emerg}</span></li>
       <li><span>Jours avec urgence</span><span>${s.month.overLimit}</span></li></ul></div>
     <div class="block"><h3>Historique des urgences</h3>${s.emergencies.length ? `<ul class="list">${s.emergencies.map((e) => `<li><span>${new Date(e.at).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span><span>+${e.min} min</span></li>`).join("")}</ul>` : `<p class="small">Aucune. Bien joué.</p>`}</div>
-    <div class="block"><h3>Ce que Nuit a compris</h3><ul class="list">${s.subs.sort((a, b) => b.weight - a.weight).map((x) => `<li><span>r/${esc(x.sub)}</span><span>${x.weight.toFixed(2)} · ♥ ${x.liked} · vus ${x.seen}</span></li>`).join("")}</ul>
+    <div class="block"><h3>Ce que Nuit a compris</h3><ul class="list">${s.subs.sort((a, b) => b.weight - a.weight).map((x) => `<li><span>${x.yt ? "" : "r/"}${esc(x.sub)}</span><span>${x.weight.toFixed(2)} · ♥ ${x.liked} · vus ${x.seen}</span></li>`).join("")}</ul>
       <p class="small">${s.totals.seen} vus, ${s.totals.liked} aimés. Ces goûts restent ici : ils ne touchent pas ton fil Mora.</p></div>`;
 }
 async function renderSettings(body) {
@@ -349,6 +350,10 @@ async function renderSettings(body) {
     <div class="block"><h3>Subreddits</h3><div class="chips" id="sSubs">${p.subs.map((s) => `<span class="chip">r/${esc(s)}<button data-s="${esc(s)}" aria-label="Retirer r/${esc(s)}">✕</button></span>`).join("")}</div>
       <form class="row" id="sAdd"><input id="sSub" placeholder="ajouter, ex. ProgrammerHumor" autocomplete="off"><button class="btn" type="submit">Ajouter</button></form>
       ${info.lastError ? `<p class="small">Dernier souci Reddit : ${esc(info.lastError.message)}</p>` : ""}</div>
+    <div class="block"><h3>Chaînes YouTube (Shorts)</h3><div class="chips" id="sYt">${p.yt.map((c) => `<span class="chip">▶ ${esc(c.name)}<button data-c="${esc(c.id)}" aria-label="Retirer ${esc(c.name)}">✕</button></span>`).join("") || `<span class="small">Aucune pour l’instant.</span>`}</div>
+      <form class="row" id="sYtAdd"><input id="sYtIn" placeholder="@pseudo ou lien de la chaîne" autocomplete="off"><button class="btn" type="submit">Ajouter</button></form>
+      <p class="small">Les Shorts récents de ces chaînes, sans clé ni compte.</p></div>
+    <div class="block"><h3>Connexion Reddit</h3>${linkHtml(info.links)}</div>
     <div class="block"><h3>Contenu</h3><label class="toggle">Montrer le contenu NSFW <input type="checkbox" id="sNsfw" ${p.nsfw ? "checked" : ""}></label></div>
     <div class="block"><h3>Code</h3>
       <form id="sPin"><input type="password" inputmode="numeric" id="sOld" placeholder="code actuel" maxlength="8"><input type="password" inputmode="numeric" id="sNew" placeholder="nouveau code (4 à 8 chiffres)" maxlength="8"><button class="btn ghost" type="submit">Changer le code</button></form>
@@ -357,8 +362,36 @@ async function renderSettings(body) {
   $("#sLimit", body).onchange = (e) => { const v = +e.target.value; save({ limitMin: v }).then(() => toast(v > p.limitMin ? "Nouvelle limite dès demain." : "Limite baissée.")); };
   body.querySelectorAll("#sSubs button").forEach((b) => (b.onclick = () => save({ subs: p.subs.filter((s) => s !== b.dataset.s) })));
   $("#sAdd", body).onsubmit = (e) => { e.preventDefault(); const v = $("#sSub", body).value.trim(); if (v) save({ subs: [...p.subs, v] }); };
+  body.querySelectorAll("#sYt button").forEach((b) => (b.onclick = async () => { try { st.info = { ...st.info, ...(await api(`/channels/${b.dataset.c}`, { method: "DELETE" })) }; renderSettings(body); } catch (e) { quiet(e); } }));
+  $("#sYtAdd", body).onsubmit = async (e) => {
+    e.preventDefault(); const v = $("#sYtIn", body).value.trim(); if (!v) return;
+    const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "…";
+    try { const out = await api("/channels", { method: "POST", body: { input: v } }); st.info = { ...st.info, ...out }; toast(`${out.added.name} ajoutée.`); renderSettings(body); } catch (err) { quiet(err); btn.disabled = false; btn.textContent = "Ajouter"; }
+  };
+  wireLink(body, async (patch) => { st.info = { ...st.info, ...(await api("/links", { method: "PATCH", body: patch })) }; renderSettings(body); });
   $("#sNsfw", body).onchange = (e) => save({ nsfw: e.target.checked });
   $("#sPin", body).onsubmit = async (e) => { e.preventDefault(); try { await api("/pin", { method: "POST", body: { old: $("#sOld", body).value, pin: $("#sNew", body).value } }); toast("Code changé."); e.target.reset(); } catch (err) { quiet(err); } };
+}
+
+// Connexion Reddit : même formulaire que dans Mora (la connexion est partagée, les sources non).
+function linkHtml(links) {
+  const r = links?.reddit;
+  const status = r ? (r.from === "env" ? `Connecté par la configuration du serveur (${esc(r.id)}).` : `Connecté (${esc(r.id)}).`) : "Pas connecté : Reddit peut bloquer l’accès sans clé.";
+  return `<p class="small">${status} La connexion sert aussi à Mora ; chaque mode garde ses propres sources.</p>
+    ${r?.from === "app" ? `<button class="btn ghost" id="lkOff" type="button">Déconnecter Reddit</button>` : ""}
+    <details ${r ? "" : "open"}><summary class="small">${r ? "Changer les identifiants" : "Connecter Reddit (5 minutes, gratuit)"}</summary>
+      <ol class="small"><li>Ouvre <a href="https://www.reddit.com/prefs/apps" target="_blank" rel="noopener">reddit.com/prefs/apps</a> et clique « create another app ».</li>
+      <li>Nom : Mora. Type : <b>script</b>. Adresse de redirection : <code>http://localhost</code>.</li>
+      <li>Copie l’identifiant (sous le nom de l’appli) et le secret ici.</li></ol>
+      <form id="lkForm"><input id="lkId" placeholder="identifiant" autocomplete="off"><input id="lkSecret" type="password" placeholder="secret" autocomplete="off"><button class="btn" type="submit">Connecter</button></form></details>`;
+}
+function wireLink(root, save) {
+  const off = $("#lkOff", root); if (off) off.onclick = () => save({ reddit: null }).then(() => toast("Reddit déconnecté.")).catch(quiet);
+  $("#lkForm", root).onsubmit = async (e) => {
+    e.preventDefault(); const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "Vérification…";
+    try { await save({ reddit: { id: $("#lkId", root).value, secret: $("#lkSecret", root).value } }); toast("Reddit connecté."); }
+    catch (err) { quiet(err); btn.disabled = false; btn.textContent = "Connecter"; }
+  };
 }
 
 // ---------- démarrage ----------

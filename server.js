@@ -23,6 +23,8 @@ const account = await import("./lib/account.js");
 const { als, current } = await import("./lib/context.js");
 const { Auth } = await import("./lib/auth.js");
 const { nuitRoutes, flushNuit } = await import("./lib/nuit.js");
+const { linksView, setReddit, resolveChannel } = await import("./lib/links.js");
+const { collectDirect, DIRECT_HOURS } = await import("./lib/sources.js");
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -165,6 +167,27 @@ function addSuggestions(list = []) {
     if (name && !known(name)) S().suggestions.push({ name, why: String(sg.why || "").slice(0, 160), at: new Date().toISOString() });
   }
 }
+
+// ---------- sources directes (Reddit, YouTube) ----------
+// Sans Claude : rien ne compte dans le quota. Au plus une passe toutes les 3 h (ou tout de suite après un ajout).
+async function refreshDirect(force = false) {
+  const u = U(), st = S();
+  if (u.directing || !st.direct.length) return u.directing;
+  if (!force && st.directAt && Date.now() - Date.parse(st.directAt) < DIRECT_HOURS * 3600e3) return;
+  return (u.directing = (async () => {
+    try {
+      const { found, errors } = await collectDirect(u, st.direct, (url) => u.store.hasUrl(url));
+      const added = found.length ? await addFound(found) : 0;
+      // addFound ajoute à la fin : on marque ces contenus (source directe, titre à traduire si besoin).
+      st.items.slice(st.items.length - added).forEach((i) => { const f = found.find((x) => x.url === i.url); if (f) { i.direct = f.direct; i.titleFr = false; } });
+      st.directAt = new Date().toISOString();
+      st.directError = errors.length ? { at: st.directAt, message: errors.slice(0, 3).join(" · ") } : null;
+      if (added) { log(`Sources directes : ${added} contenus ajoutés.`); translateOld(); }
+    } catch (e) { st.directError = { at: new Date().toISOString(), message: String(e?.message || e) }; logErr("Échec des sources directes :", e?.message || e); }
+    finally { u.store.save(); u.directing = null; }
+  })());
+}
+const directView = () => ({ sources: S().direct, at: S().directAt, error: S().directError, running: !!U().directing, links: linksView(U()), themes: S().themes });
 
 // ---------- recherches ponctuelles ----------
 async function runQuest(quest) {
@@ -418,6 +441,38 @@ const routes = [
     return { prefs: p, search: { refreshHours: userHours(), batch: userBatch(), choices: REFRESH_CHOICES, lastRefresh: S().lastRefresh } };
   }],
 
+  // Connexions aux réseaux (partagées avec Mora Nuit) et sources directes du fil Mora.
+  ["GET", /^\/api\/links$/, () => linksView(U())],
+  ["PATCH", /^\/api\/links$/, async (m, body) => {
+    try { await setReddit(U(), body.reddit === null ? null : body.reddit); } catch (e) { throw httpErr(400, e.message); }
+    if (body.reddit && S().direct.some((s) => s.kind === "reddit")) refreshDirect(true);
+    return linksView(U());
+  }],
+  ["GET", /^\/api\/sources$/, () => directView()],
+  ["POST", /^\/api\/sources$/, async (m, body) => {
+    const st = S(), theme = String(body.theme || "");
+    if (!st.themes.includes(theme)) throw httpErr(400, "Choisis un de tes thèmes.");
+    if (st.direct.length >= 30) throw httpErr(400, "30 sources au plus.");
+    let src;
+    if (body.kind === "reddit") {
+      const name = String(body.input || "").trim().replace(/^(https?:\/\/)?(www\.)?(reddit\.com)?\/?r\//i, "").replace(/\/.*$/, "");
+      if (!/^\w{2,21}$/.test(name)) throw httpErr(400, "Nom de subreddit invalide (ex. AskHistorians).");
+      src = { key: "r:" + name.toLowerCase(), kind: "reddit", name, theme, label: "r/" + name };
+    } else if (body.kind === "youtube") {
+      let ch; try { ch = await resolveChannel(body.input, "videos"); } catch (e) { throw httpErr(400, e.message); }
+      src = { key: "yt:" + ch.id, kind: "youtube", id: ch.id, name: ch.name, theme, label: "▶ " + ch.name };
+    } else throw httpErr(400, "Type de source inconnu.");
+    if (st.direct.some((s) => s.key === src.key)) throw httpErr(409, `${src.label} est déjà dans tes sources.`);
+    st.direct.push(src); U().store.save();
+    refreshDirect(true);
+    return { ...directView(), added: src };
+  }],
+  ["DELETE", /^\/api\/sources\/(.+)$/, (m) => {
+    const key = decodeURIComponent(m[1]);
+    S().direct = S().direct.filter((s) => s.key !== key); U().store.save();
+    return directView();
+  }],
+
   ["GET", /^\/api\/stats$/, () => stats()],
   ["GET", /^\/api\/usage$/, () => ({ ...usageSummary(S()), backend: BACKEND, model: BACKEND_LABEL })],
 
@@ -658,8 +713,8 @@ server.listen(PORT, HOST, () => {
   if (BACKEND === "claude-code") console.log(`Claude Code ${CLI_VERSION} trouvé. Chaque compte connecte son abonnement Claude dans Réglages.`);
   else console.log(aiMode() ? `Recherche via ${BACKEND_LABEL}.` : "Mode démo : contenus d'exemple. Installe Claude Code (commande `claude`) et connecte-le à ton abonnement pour de vraies propositions.");
   console.log(`Recherche de contenus toutes les ${REFRESH_HOURS} h, ou quand il en reste moins de ${LOW_WATER}.`);
-  forEachUser(() => { maybeRefresh("démarrage"); translateOld(); backfillDates(); });
-  setInterval(() => forEachUser(() => maybeRefresh("planifié")), 15 * 60e3).unref();
+  forEachUser(() => { maybeRefresh("démarrage"); translateOld(); backfillDates(); refreshDirect(); });
+  setInterval(() => forEachUser(() => { maybeRefresh("planifié"); refreshDirect(); }), 15 * 60e3).unref();
 });
 
 const flushAll = () => { localCtx?.store.flush(); flushNuit(localCtx); for (const c of contexts.values()) { c.store.flush(); flushNuit(c); } };

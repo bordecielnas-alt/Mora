@@ -146,7 +146,7 @@ function slideHtml(i) {
   return `<div class="bgblur" style="background-image:url('${esc(poster).replace(/'/g, "%27")}')"></div>
     <div class="media ${i.type === "youtube" && m.w > m.h ? "yt-wide" : ""}">${inner}</div>
     <span class="tossnote">masqué · le fil en tiendra compte</span>
-    <div class="info"><div class="meta">${esc(i.from || "r/" + i.sub)} <span>· ${typeLabel[i.type]} · ↑ ${fmtN(i.ups)}${i.demo ? " · exemple" : ""}</span></div><h3>${esc(i.title)}</h3></div>
+    <div class="info"><div class="meta">${esc(i.from || "r/" + i.sub)} <span>· ${typeLabel[i.type]}${i.ups ? ` · ↑ ${fmtN(i.ups)}` : ""}${i.demo ? " · exemple" : ""}</span></div><h3>${esc(i.title)}</h3></div>
     <div class="acts">
       <button class="act like ${i.liked ? "on" : ""}" aria-label="J’aime" aria-pressed="${i.liked}">${HEART}</button>
       ${vid ? `<button class="act snd" aria-label="Son">${st.sound ? SOUND_ON : SOUND_OFF}</button>` : ""}

@@ -425,6 +425,7 @@ const routes = [
     if (typeof body.lang === "string" && LANGS[body.lang]) p.lang = body.lang;
     if (Number.isFinite(Number(body.nativeShare)) && body.nativeShare !== null) p.nativeShare = pct(body.nativeShare);
     if (Number.isFinite(Number(body.bubble)) && body.bubble !== null) p.bubble = Math.min(50, pct(body.bubble));
+    if (Number.isFinite(Number(body.adjacent)) && body.adjacent !== null) p.adjacent = Math.min(50, pct(body.adjacent));
     if (Number.isFinite(Number(body.recent)) && body.recent !== null) p.recent = pct(body.recent);
     if (body.mix && typeof body.mix === "object") {
       const mix = { ...p.mix };

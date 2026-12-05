@@ -116,6 +116,10 @@ En mode local, la connexion est celle de Claude Code : si tu utilises déjà Cla
     ancien : classiques, dossiers de fond. Dans le fil, le récent remonte un peu et ce qui a plus d'un an descend un peu.
     La date de publication est lue sur la page (balises, données de la page, YouTube, Spotify), sinon donnée par l'IA,
     sinon tirée de l'adresse (/2026/11/12/…). Quand aucune ne marche, la carte dit « Date de publication inconnue ».
+  - **Sujets connexes** : entre tes thèmes et le hors bulle, une part de sujets voisins de tes thèmes (25 % au départ) :
+    à côté de l'impression 3D, de la CNC, de la découpe laser, de l'électronique… Ils portent l'étiquette « ≈ sujet »
+    (le thème d'origine s'affiche au survol), l'IA change de sujet voisin à chaque fois, et un ♥ sur un sujet connexe
+    ne compte qu'à moitié pour le thème lui-même ;
   - **Sortir de ma bulle** : la part de contenus choisis hors de tes thèmes (marqués « Hors bulle ») ;
   - **Apparence** : clair, sombre ou automatique, la palette de couleurs, et la lecture auto des vidéos ;
   - **Masqués** : ce que tu as masqué ces 15 derniers jours, avec « Remettre » pour le replacer dans ton fil.

@@ -69,7 +69,7 @@ function postHTML(p) {
   const img = pic ? `<img src="${esc(pic)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('has-img');this.remove()">` : "";
   return `<article class="post" data-id="${p.id}">
     <div class="ph"><span class="avatar" style="background:${grad(p.source)}">${esc(initials(p.source))}</span>
-      <span class="who"><b>${esc(p.source)}</b><span>${TYPE_LABEL[p.type] || "Lien"} · ${ago(p.foundAt)}</span></span><span class="chip${p.theme === "Hors bulle" ? " out" : ""}">${esc(p.theme)}</span></div>
+      <span class="who"><b>${esc(p.source)}</b><span>${TYPE_LABEL[p.type] || "Lien"} · ${ago(p.foundAt)}</span></span>${themeChip(p)}</div>
     <div class="media${img ? " has-img" : ""}${p.type === "short" || v?.vertical ? " vertical" : ""}" style="background:${grad(p.theme)}" data-dbl="${p.id}" data-open="${esc(p.url)}"${v ? ` data-embed="${esc(v.embed)}"` : ""} title="${v ? "Touche pour lire ici" : "Touche pour ouvrir"}, double-tape pour aimer">
       ${img}<span class="big">${ICON[p.type] || ICON.lien}</span>
       <span class="type">${ICON[p.type] || ICON.lien}${TYPE_LABEL[p.type] || "Lien"}</span>${p.duration ? `<span class="dur">${esc(p.duration)}</span>` : ""}
@@ -92,6 +92,10 @@ function pubDate(d) {
   const y = Number(m[1]), mo = Number(m[2]) - 1, day = Number(m[3]);
   return `${day === 1 ? "1er" : day} ${MONTHS[mo]}${y !== new Date().getFullYear() ? " " + y : ""}`;
 }
+// Étiquette du thème : « Hors bulle », « ≈ sujet connexe » (thème d'origine au survol) ou le thème.
+const themeChip = (p) => p.theme === "Hors bulle" ? `<span class="chip out">${esc(p.theme)}</span>`
+  : p.adjacent ? `<span class="chip adj" title="Sujet connexe à ${esc(p.theme)}">≈ ${esc(p.adjacent)}</span>`
+  : `<span class="chip">${esc(p.theme)}</span>`;
 function pubLine(p) {
   let host = ""; try { host = new URL(p.url).hostname.replace(/^(www|m)\./, ""); } catch {}
   const src = p.source || host, showHost = host && !norm(src).replace(/\s/g, "").includes(norm(host.split(".").slice(-2, -1)[0] || host));
@@ -514,7 +518,7 @@ function renderKept() {
   $("#feed").innerHTML = list.length
     ? list.map((f) => `<button class="item" data-id="${f.id}">
         <span class="mini" style="background:${grad(f.theme)}">${ICON[f.type] || ICON.lien}</span>
-        <span class="meta"><span class="src"><span class="chip">${esc(f.theme)}</span>${TYPE_LABEL[f.type] || "Lien"}${f.duration ? " · " + esc(f.duration) : ""}${f.published ? " · " + pubDate(f.published) : ""}${f.star ? ' <span class="star">★</span>' : ""}</span>
+        <span class="meta"><span class="src">${themeChip(f)}${TYPE_LABEL[f.type] || "Lien"}${f.duration ? " · " + esc(f.duration) : ""}${f.published ? " · " + pubDate(f.published) : ""}${f.star ? ' <span class="star">★</span>' : ""}</span>
           <span class="t">${esc(f.title)}</span><span class="src">${esc(f.source)}</span>
           ${f.note ? `<span class="note">${esc(f.note)}</span>` : ""}</span></button>`).join("")
     : state.kept.length
@@ -528,7 +532,7 @@ function openSheet(id) {
   const f = state.kept.find((x) => x.id === id); if (!f) return;
   const sc = document.createElement("div"); sc.className = "scrim";
   sc.innerHTML = `<div class="sheet" role="dialog" aria-label="Affiner ce contenu"><div class="grab"></div>
-    <div class="src"><span class="chip">${esc(f.theme)}</span>${TYPE_LABEL[f.type] || "Lien"} · ${esc(f.source)}</div>
+    <div class="src">${themeChip(f)}${TYPE_LABEL[f.type] || "Lien"} · ${esc(f.source)}</div>
     <h2>${esc(f.title)}</h2>${f.titleOriginal ? `<p class="small orig">Titre original : ${esc(f.titleOriginal)}</p>` : ""}
     <a class="btn ghost" style="text-align:center;text-decoration:none" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">Ouvrir la source</a>
     <label for="noteIn">Ma note</label>
@@ -625,6 +629,7 @@ function renderPrefs() {
   const mixPct = (k) => Math.round(((p.mix[k] || 0) / mixTotal()) * 100);
   const nativeLbl = () => `${LANG_FR[p.lang]} ${p.nativeShare} % · Anglais ${100 - p.nativeShare} %`;
   const recentLbl = () => p.recent >= 100 ? "Seulement du récent (moins d’un mois)" : p.recent <= 0 ? "Peu importe l’âge" : `${p.recent} % de moins d’un mois · ${100 - p.recent} % plus ancien`;
+  const adjLbl = () => p.adjacent ? `${p.adjacent} % de sujets voisins de tes thèmes` : "Pas de sujets connexes";
   const bubbleLbl = () => p.bubble ? `${p.bubble} % de contenus hors de tes centres d’intérêt` : "Seulement tes thèmes";
   $("#searchPrefs").innerHTML = `
     <div class="pref"><label for="pLang">Langue des contenus</label>
@@ -640,6 +645,10 @@ function renderPrefs() {
       <p class="small">Combien de contenus publiés il y a moins d’un mois. Le reste peut être plus ancien : des classiques, des dossiers de fond qui valent toujours le coup.</p>
       <input type="range" id="pRecent" min="0" max="100" step="10" value="${p.recent ?? 70}">
       <div class="ends"><span id="recentLbl" class="mono">${recentLbl()}</span></div></div>
+    <div class="pref"><label for="pAdj">Sujets connexes</label>
+      <p class="small">Entre tes thèmes et le hors bulle : des sujets voisins qui ouvrent ton fil sans le perdre (impression 3D → CNC, découpe laser, électronique…). Ils portent l’étiquette «&nbsp;≈&nbsp;sujet&nbsp;».</p>
+      <input type="range" id="pAdj" min="0" max="50" step="5" value="${p.adjacent ?? 25}">
+      <div class="ends"><span id="adjLbl" class="mono">${adjLbl()}</span></div></div>
     <div class="pref"><label for="pBubble">Sortir de ma bulle</label>
       <p class="small">Une part de contenus choisis hors de tes thèmes, pour découvrir autre chose. Ils apparaissent avec le thème «&nbsp;Hors bulle&nbsp;».</p>
       <input type="range" id="pBubble" min="0" max="50" step="5" value="${p.bubble}">
@@ -667,6 +676,9 @@ function renderPrefs() {
   const rec = box.querySelector("#pRecent");
   rec.oninput = () => { p.recent = Number(rec.value); box.querySelector("#recentLbl").textContent = recentLbl(); };
   rec.onchange = () => savePrefs({ recent: Number(rec.value) });
+  const adjR = box.querySelector("#pAdj");
+  adjR.oninput = () => { p.adjacent = Number(adjR.value); box.querySelector("#adjLbl").textContent = adjLbl(); };
+  adjR.onchange = () => savePrefs({ adjacent: Number(adjR.value) });
   const bub = box.querySelector("#pBubble");
   bub.oninput = () => { p.bubble = Number(bub.value); box.querySelector("#bubbleLbl").textContent = bubbleLbl(); };
   bub.onchange = () => savePrefs({ bubble: Number(bub.value) });

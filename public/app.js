@@ -258,8 +258,9 @@ function renderStream() {
   const more = $("#more");
   if (s.pending > 0) more.innerHTML = `<span>Chargement des propositions suivantes…</span>`;
   else if (s.refreshing) more.innerHTML = `<strong>Recherche en cours</strong><span>L’IA cherche de nouveaux contenus sur le web. Ça prend une à deux minutes.</span>`;
-  else if (s.mode === "ia") more.innerHTML = `<strong>${shown.length ? "Tu es à jour" : "Rien de nouveau pour l’instant"}</strong><span>${s.nextRefresh ? `Prochaine recherche automatique ${atTime(s.nextRefresh)}.` : "Recherche automatique coupée (Réglages › Recherche automatique)."} Ce que tu as déjà vu est dans « Déjà vu », tes gardés et tes j’aime dans Gardés.</span><button class="btn" id="refill">Chercher maintenant</button>`;
-  else more.innerHTML = `<strong>Tu es à jour</strong><span>Tu as vu tous les contenus d’exemple.</span>`;
+  else if (s.mode === "ia") more.innerHTML = `${END_MARK}<strong>Fin du fil</strong><span>Tu as tout vu. Ce qui t’a plu t’attend dans Gardés, le reste est dans « Déjà vu ».</span><span>${s.nextRefresh ? `Prochaine recherche automatique ${atTime(s.nextRefresh)}.` : "Recherche automatique coupée (Réglages › Recherche automatique)."}</span><button class="btn" id="refill">Chercher maintenant</button>`;
+  else more.innerHTML = `${END_MARK}<strong>Fin du fil</strong><span>Tu as vu tous les contenus d’exemple.</span>`;
+  more.classList.toggle("end", !(s.pending > 0) && !s.refreshing);
   const rf = $("#refill"); if (rf) rf.onclick = startRefresh;
   const kept = state.stream.filter((p) => p.status === "keep").length;
   const liked = state.stream.filter((p) => p.liked).length;
@@ -273,6 +274,7 @@ async function loadMore() {
   try {
     const r = await api("/stream/next", { method: "POST", body: { maxMin: state.maxMin } });
     addToStream(r.items);
+    if (r.items.length) endReached = false;
     if (state.maxMin && !r.items.length) state.exhausted = true;
     state.status = r;
     renderStream();
@@ -330,6 +332,38 @@ try { localStorage.removeItem("mora-maxmin"); } catch {} // ancien filtre « J'a
 function checkSentinel() {
   const m = $("main"), r = $("#more").getBoundingClientRect(), mr = m.getBoundingClientRect();
   if (!$("#v-tri").hidden && state.seg === "new" && r.top < mr.bottom + 300) loadMore();
+  if (atEnd() && !$("#v-tri").hidden && state.seg === "new" && r.top < mr.bottom) endReached = true;
+  sweepEnd();
+}
+
+// Bout du fil : plus rien à charger et tu es descendu jusqu'au message de fin. À partir de là, les cartes
+// hors de l'écran quittent la liste tout de suite, et dès que tu remontes, toutes les autres aussi.
+// Tu ne retombes donc pas sur du déjà-vu : il ne reste que le message de fin, sans devoir changer
+// d'onglet pour « rafraîchir ».
+const END_MARK = `<svg class="end-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.6 2.6L16 9.5"/></svg>`;
+let endReached = false, sweepQueued = false, lastTop = 0;
+const atEnd = () => !(state.status.pending > 0) && !state.status.refreshing && !state.loading;
+function sweepEnd() {
+  const m = $("main"), up = m.scrollTop < lastTop - 2; lastTop = m.scrollTop;
+  if (!endReached || !atEnd() || $("#v-tri").hidden || state.seg !== "new") return;
+  const mr = m.getBoundingClientRect();
+  const gone = new Set();
+  for (const el of $("#stream").querySelectorAll(".post[data-id]")) {
+    const id = el.dataset.id, r = el.getBoundingClientRect();
+    if (id === state.justTossed || (!up && r.bottom > mr.top && r.top < mr.bottom)) continue; // encore sous tes yeux
+    gone.add(id);
+  }
+  if (!gone.size) return;
+  gone.forEach((id) => { if (dwelt.has(id)) markSeen(id); }); // regardée : vue, même si elle part avant d'avoir quitté l'écran
+  // on garde à sa place ce que tu as sous les yeux (la dernière carte visible, sinon le message de fin)
+  const anchor = [...$("#stream").querySelectorAll(".post[data-id]")].find((el) => !gone.has(el.dataset.id)) || $("#more");
+  const before = anchor.getBoundingClientRect().top;
+  state.stream = state.stream.filter((p) => !gone.has(p.id));
+  renderStream();
+  const shift = anchor.getBoundingClientRect().top - before;
+  if (shift) m.scrollTop += shift;
+  lastTop = m.scrollTop;
+  flushSeen();
 }
 
 function renderAllPosts() { renderStream(); renderQuests(); renderSeen(); renderLiked(); }
@@ -436,7 +470,7 @@ function onPostsDbl(e) {
   if (p && !p.liked) setTimeout(() => like(p.id, true), 300);
 }
 for (const el of [$("#stream"), $("#questList"), $("#seenList"), $("#likedList")]) { el.addEventListener("click", onPostsClick); el.addEventListener("dblclick", onPostsDbl); }
-$("main").addEventListener("scroll", checkSentinel, { passive: true });
+$("main").addEventListener("scroll", () => { if (!sweepQueued) { sweepQueued = true; requestAnimationFrame(() => { sweepQueued = false; checkSentinel(); }); } }, { passive: true });
 
 async function startRefresh() {
   try { state.status = await api("/refresh", { method: "POST" }); renderStream(); toast("Recherche lancée"); pollStatus(); }

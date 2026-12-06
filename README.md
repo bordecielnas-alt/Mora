@@ -90,6 +90,9 @@ En mode local, la connexion est celle de Claude Code : si tu utilises déjà Cla
   pas sous ton doigt : elle quitte le fil au prochain chargement, même si tu l'as gardée ou aimée : tu la retrouves
   dans **Gardés** ou **Gardés › Aimés** (où les vidéos se lisent aussi). L'onglet « Déjà vu »,
   à côté de « Nouveautés », retrouve tout ce que tu as vu ces 7 derniers jours.
+  **Fin du fil** : quand il n'y a plus rien à charger et que tu arrives au message « Fin du fil », les cartes déjà passées
+  quittent la liste tout de suite (celles que tu regardes encore, dès qu'elles sortent de l'écran). En remontant, il ne
+  reste que ce message : pas besoin de changer d'onglet pour vider la liste.
   **Diversité** : un ♥ oriente le fil sans l'enfermer. Son effet est modéré et diminue à mesure qu'un thème ou une source
   est déjà très aimé ; chaque page de 5 mélange les thèmes et les sources, et environ une place sur cinq va à un contenu
   tiré au hasard hors de ce que la page montre déjà. L'IA est aussi priée de chercher des angles et des idées nouvelles

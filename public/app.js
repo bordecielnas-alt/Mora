@@ -46,7 +46,7 @@ function toast(m, action) {
 const state = { stream: [], status: {}, kept: [], themes: [], weights: { theme: {}, type: {} }, decisions: 0, loading: false, prefs: null, langs: {}, hidden: [],
   suggestions: [], quests: [], justTossed: null, maxMin: 0, exhausted: false, seen: [], liked: [], seg: "new", keptSeg: "kept" };
 const SHARE = '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>';
-const REASONS = [["seen", "Déjà vu"], ["long", "Trop long"], ["source", "Source bof"], ["topic", "Sujet hors cible"], ["basic", "Trop basique"]];
+const REASONS = [["seen", "Déjà vu"], ["repetitive", "Répétitif"], ["old", "Trop ancien"], ["long", "Trop long"], ["source", "Source bof"], ["topic", "Sujet hors cible"], ["basic", "Trop basique"]];
 // Durée en minutes (« 8 min », « 12:30 », « 1:02:00 », « 1 h 20 ») ; null si inconnue. Même règle que le serveur.
 function durationMin(d) {
   const s = String(d || "").toLowerCase().trim(); let m;

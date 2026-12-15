@@ -324,10 +324,12 @@ function status() {
   };
 }
 
+// Mora Nuit : routes et stockage à part (lib/nuit.js) ; `nuit.warm()` précharge son contenu en arrière-plan.
+const nuit = nuitRoutes({ ctxOf: U, httpErr, log });
 const routes = [
   ["GET", /^\/api\/status$/, () => status()],
   // Mora Nuit : routes et stockage à part (lib/nuit.js), aucune donnée partagée avec le fil principal.
-  ...nuitRoutes({ ctxOf: U, httpErr, log }),
+  ...nuit,
   ["GET", /^\/api\/stream$/, () => ({ items: streamView().map(pub), ...status() })],
   // Onglet « Déjà vu » : ce que tu as vu ces 7 derniers jours.
   ["GET", /^\/api\/seen$/, () => seenView().map(pub)],
@@ -718,6 +720,9 @@ server.listen(PORT, HOST, () => {
   console.log(`Recherche de contenus toutes les ${REFRESH_HOURS} h, ou quand il en reste moins de ${LOW_WATER}.`);
   forEachUser(() => { maybeRefresh("démarrage"); translateOld(); backfillDates(); refreshDirect(); });
   setInterval(() => forEachUser(() => { maybeRefresh("planifié"); refreshDirect(); }), 15 * 60e3).unref();
+  // Mora Nuit : contenu préchargé (au démarrage, puis toutes les 10 min) pour qu'il soit prêt à l'ouverture.
+  setTimeout(() => forEachUser(() => nuit.warm()), 20e3).unref();
+  setInterval(() => forEachUser(() => nuit.warm()), 10 * 60e3).unref();
 });
 
 const flushAll = () => { localCtx?.store.flush(); flushNuit(localCtx); for (const c of contexts.values()) { c.store.flush(); flushNuit(c); } };

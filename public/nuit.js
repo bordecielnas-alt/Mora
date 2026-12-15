@@ -124,10 +124,12 @@ function endCard(out) {
   const feed = $("#feed");
   feed.querySelector(".endcard")?.remove();
   const d = document.createElement("div"); d.className = "endcard";
-  d.innerHTML = `<div><p>${out.fetching ? "Je vais chercher des nouveautés sur Reddit…" : "Plus rien de neuf pour l’instant."}</p>
-    ${out.lastError ? `<p class="small">${esc(out.lastError.message)}</p>` : ""}<p><button class="btn ghost" id="again">Réessayer</button></p></div>`;
+  d.innerHTML = `<div><p>${out.fetching ? "Je vais chercher des nouveautés sur Reddit…" : "Plus rien de neuf pour l’instant. Je réessaie tout seul."}</p>
+    ${out.lastError ? `<p class="small">${esc(out.lastError.message)}</p>` : ""}<p><button class="btn ghost" id="again">Réessayer maintenant</button></p></div>`;
   feed.append(d);
-  if (out.fetching) setTimeout(() => { if (d.isConnected) { d.remove(); loadMore(); } }, 4000); // recherche en cours : on revient voir
+  // Recherche en cours : on revient voir dans 4 s. Sinon, le serveur relance de lui-même : on repasse toutes les 30 s, sans clic.
+  const later = (ms) => setTimeout(() => { if (!d.isConnected) return; if ($("#feed").hidden || document.hidden) return later(10e3); d.remove(); loadMore(); }, ms);
+  later(out.fetching ? 4000 : 30e3);
   $("#again", d).onclick = async () => { d.remove(); try { await api("/refresh", { method: "POST" }); } catch (e) { return quiet(e); } setTimeout(loadMore, 4000); };
 }
 

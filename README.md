@@ -83,7 +83,10 @@ En mode local, la connexion est celle de Claude Code : si tu utilises déjà Cla
 
 - **Pour toi** : le fil. Les propositions sont classées selon ce que tu as aimé, gardé ou masqué. Touche l'image (ou le titre)
   pour ouvrir le contenu dans un nouvel onglet, double-tape l'image pour l'aimer. « Pas pour moi » le retire du fil ; tu peux dire
-  pourquoi (déjà vu, trop long, source bof, sujet hors cible, trop basique), et le feed n'ajuste alors que ce qui compte.
+  pourquoi (déjà vu, répétitif, trop ancien, trop long, source bof, sujet hors cible, trop basique), et le feed n'ajuste alors que ce qui compte.
+  **Répétitif** (ce n'est pas « déjà vu », mais trop de la même chose) : ce thème baisse un peu dans le fil, et les prochaines
+  recherches en mettent moins et varient les angles. **Trop ancien** : les contenus à la date de publication ancienne descendent
+  dans le fil (d'autant plus que tu le dis souvent), et les prochaines recherches visent des contenus plus récents.
   **Déjà vu** : une carte compte comme vue quand elle est restée au moins une seconde à moitié visible puis quitte l'écran
   (ou que tu fermes l'app) ; une vidéo lancée compte aussi. Une carte juste survolée descend dans le fil à la visite suivante,
   et compte comme vue au bout de deux survols. À l'ouverture, ce que tu n'as jamais vu passe toujours en premier. Elle ne disparaît
@@ -148,6 +151,7 @@ La lune en haut de Mora ouvre **Mora Nuit** : un fil à part pour les mèmes, le
 - **Lemmy** : un réseau ouvert qui ressemble à Reddit, sans clé ni blocage. Nuit suit par défaut memes@lemmy.world, memes@lemmy.ml et programmer_humor@programming.dev ; tu en ajoutes d’autres dans Nuit › Réglages (forme `communauté@instance`).
 - **Reddit limite les appels** : environ 10 par minute sans clé, moins depuis un serveur. Mora espace ses appels (un toutes les 7 secondes) et, si Reddit répond « 429 », il s’arrête le temps de la pause demandée. Si Reddit bloque durablement ton serveur, Lemmy et YouTube prennent le relais.
 - **Chaînes YouTube** : dans Nuit › Réglages, ajoute une chaîne par son @pseudo ou son lien : ses Shorts récents arrivent dans le fil, lus dans l’app.
+- **Le contenu est préparé à l’avance** : tant que Mora tourne, il va chercher de quoi remplir Nuit toutes les 10 minutes en arrière-plan (une réserve d’environ 80 contenus, renouvelée toutes les 3 heures). Quand tu ouvres Nuit, c’est déjà là. Si les sources ne répondent pas, Mora réessaie tout seul : tu n’as pas besoin d’appuyer sur « Réessayer ».
 - **Sans clé Reddit**, Mora lit d’abord les pages publiques de Reddit, puis ses flux RSS si elles sont bloquées. Le flux RSS donne un peu moins : pas de score, pas de galeries, et le contenu NSFW n’y est pas signalé.
 - **Si Reddit bloque même le RSS** (message « réponse 403 » ou « 429 ») : connecte Reddit dans Réglages › Connexions (dans Mora ou dans Nuit, c’est la même connexion). Il faut créer une appli gratuite sur <https://www.reddit.com/prefs/apps> (type « script », adresse de redirection `http://localhost`) et recopier son identifiant et son secret. Mora vérifie la connexion avant de l’enregistrer. Les variables `MORA_REDDIT_ID` et `MORA_REDDIT_SECRET` du conteneur marchent toujours, si tu préfères.
 - **Code oublié** : arrête Mora, ouvre `data/nuit.json` et remplace la ligne `"pin": {…}` par `"pin": null`. Tu choisiras un nouveau code à la prochaine ouverture.

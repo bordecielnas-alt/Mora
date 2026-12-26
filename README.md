@@ -111,6 +111,12 @@ En mode local, la connexion est celle de Claude Code : si tu utilises déjà Cla
   Avant d'arriver dans le fil, chaque lien est vérifié : les pages mortes ou réservées aux abonnés sont écartées.
 - **Recherche ponctuelle** (loupe en haut) : « trouve-moi les JO d'hiver cette semaine ». Les résultats arrivent dans un mini-fil à part, sans créer de thème.
   Quand la réserve baisse, ou toutes les 6 heures, l'app relance une recherche. Le bouton ↻ en lance une tout de suite (une à deux minutes).
+- **Recherche d’objet** (loupe › Objet) : décris un objet à acheter, ajoute une photo, ou les deux, avec un budget si tu veux.
+  Claude reconnaît l’objet, donne un ordre de prix et cherche des offres sur le web ; Mora ajoute les bons plans récents de Dealabs.
+  Les boutons (Le Bon Coin, Vinted, eBay, Dealabs, Back Market, Rakuten, idealo, Google Shopping) ouvrent la recherche déjà
+  remplie : c’est là que tu vois les annonces du moment. Le Bon Coin et Vinted refusent les robots, Mora ne lit donc jamais leurs pages.
+  Les offres « trouvées sur le web » peuvent être vendues ou avoir changé de prix. La photo sert à la recherche et n’est pas enregistrée par Mora.
+  Une recherche compte dans ton quota Claude. Sans compte connecté, une description suffit pour les boutons et Dealabs.
 - **Gardés** : ce que tu as gardé. Recherche par mot, filtres par centre d'intérêt et par format. « Exporter » télécharge tous tes gardés et tes notes en Markdown (Obsidian, Notion…). Touche un contenu pour ajouter une note, changer son thème, le mettre en favori ou le retirer.
 - **Stats** : tes centres d'intérêt tels que le feed les a compris, une heatmap thème × format, ton activité sur 12 semaines et les formats appris. En bas, la **consommation de l'IA** : jetons utilisés aujourd'hui, sur 7 et 30 jours, une barre par jour, la moyenne par recherche et par contenu ajouté, et le détail des derniers appels (avec le coût équivalent au tarif de l'API, indicatif si tu passes par ton abonnement). L'administrateur voit aussi la consommation de chaque compte sur 30 jours dans Réglages › Comptes.
 - **Réglages** :
@@ -182,6 +188,7 @@ lib/translate.js   traduction en français des anciens titres
 lib/usage.js       consommation de jetons de chaque appel à Claude (onglet Stats)
 lib/nuit.js        Mora Nuit : stockage à part (nuit.json), Reddit, code, temps quotidien, urgences
 lib/links.js       connexions aux réseaux (Reddit, YouTube), partagées par Mora et Nuit (links.json)
+lib/objects.js     recherche d'objets : identification et offres par Claude, flux RSS de Dealabs, liens vers les sites
 lib/sources.js     sources directes du fil Mora (subreddits, chaînes YouTube), sans Claude
 public/            interface (PWA : manifest + service worker, login.html ; nuit.html/js/css pour Mora Nuit, vendor/hls.js pour les vidéos)
 Dockerfile         image Docker (+ docker/entrypoint.sh)

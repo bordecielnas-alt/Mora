@@ -44,7 +44,7 @@ function toast(m, action) {
 }
 
 const state = { stream: [], status: {}, kept: [], themes: [], weights: { theme: {}, type: {} }, decisions: 0, loading: false, prefs: null, langs: {}, hidden: [],
-  suggestions: [], quests: [], justTossed: null, maxMin: 0, exhausted: false, seen: [], liked: [], seg: "new", keptSeg: "kept" };
+  suggestions: [], quests: [], objects: [], questSeg: "content", justTossed: null, maxMin: 0, exhausted: false, seen: [], liked: [], seg: "new", keptSeg: "kept" };
 const SHARE = '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>';
 const REASONS = [["seen", "Déjà vu"], ["repetitive", "Répétitif"], ["old", "Trop ancien"], ["long", "Trop long"], ["source", "Source bof"], ["topic", "Sujet hors cible"], ["basic", "Trop basique"]];
 // Durée en minutes (« 8 min », « 12:30 », « 1:02:00 », « 1 h 20 ») ; null si inconnue. Même règle que le serveur.
@@ -478,7 +478,7 @@ async function startRefresh() {
 }
 $("#refreshBtn").onclick = startRefresh;
 
-let pollTimer = null, wasTranslating = false, wasQuesting = false;
+let pollTimer = null, wasTranslating = false, wasQuesting = false, wasHunting = false;
 async function reloadTitles() {
   try {
     const r = await api("/stream");
@@ -501,7 +501,9 @@ function pollStatus() {
     else if (wasTranslating) { wasTranslating = false; reloadTitles(); }
     if (wasQuesting && !state.status.questing) loadQuests();
     wasQuesting = !!state.status.questing;
-    if (state.status.refreshing || state.status.translating || state.status.questing) pollStatus();
+    if (wasHunting && !state.status.hunting) loadObjects();
+    wasHunting = !!state.status.hunting;
+    if (state.status.refreshing || state.status.translating || state.status.questing || state.status.hunting) pollStatus();
   }, 4000);
 }
 
@@ -786,6 +788,77 @@ $("#questForm").addEventListener("submit", async (e) => {
   } catch (err) { toast(err.message); }
 });
 $("#questBtn").onclick = () => showTab("quest");
+$("#questSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-s]"); if (!b) return;
+  state.questSeg = b.dataset.s;
+  $("#questSeg").querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", x === b));
+  $("#contentPane").hidden = state.questSeg !== "content"; $("#objectPane").hidden = state.questSeg !== "object";
+});
+
+/* ---------------- Recherche d'objets ---------------- */
+let objPhoto = null; // data URL de la photo réduite, jamais enregistrée
+const eur = (n) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} €`;
+const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? esc(u) : "#");
+async function loadObjects() { try { state.objects = await api("/objects"); renderObjects(); } catch {} }
+function offerHTML(o, budget) {
+  const over = budget && o.price > budget;
+  const meta = [o.site || o.merchant, o.kind, o.at && new Date(o.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })].filter(Boolean).join(" · ");
+  return `<a class="offer" href="${safeUrl(o.url)}" target="_blank" rel="noopener noreferrer">
+    ${o.image ? `<img src="${safeUrl(o.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+    <span class="otxt"><b>${esc(o.title)}</b><span class="small">${esc(meta)}</span>${o.note ? `<span class="small">${esc(o.note)}</span>` : ""}</span>
+    <span class="oprice${over ? " over" : ""}"${over ? ' title="Au-dessus de ton budget"' : ""}>${o.price ? eur(o.price) : "Voir"}</span></a>`;
+}
+function objectHTML(o) {
+  const r = o.result, day = new Date(o.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  const asked = [o.q && esc(o.q), o.photo && "photo", o.budget && `${eur(o.budget)} max`, day, o.tokens && `${fmtTok(o.tokens)} jetons`].filter(Boolean).join(" · ");
+  const head = `<div class="qhead"><b>${esc(r?.name || o.q || "Photo")}</b>${o.status === "running" ? "" : `<button class="linkbtn" data-delo="${o.id}" aria-label="Effacer cette recherche">Effacer</button>`}</div><p class="small">${asked}</p>`;
+  const links = o.links.length ? `<h3>Voir les annonces du moment</h3><div class="sitelinks">${o.links.map((l) => `<a href="${safeUrl(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a>`).join("")}</div>` : "";
+  if (o.status === "running") return `<section class="quest objres">${head}<div class="waitbox"><span class="spinner"></span>Mora cherche l’objet, une à trois minutes…</div>${links}</section>`;
+  if (o.status === "error") return `<section class="quest objres">${head}<div class="banner err">La recherche a échoué : ${esc(o.error)}</div>${links}</section>`;
+  const [lo, hi] = r.priceUsed, used = lo && hi && lo !== hi ? `${eur(lo)} à ${eur(hi)}` : lo || hi ? eur(lo || hi) : "";
+  const prices = [used && `Occasion : <b>${used}</b>`, r.priceNew && `Neuf : <b>${eur(r.priceNew)}</b>`].filter(Boolean).join(" · ");
+  return `<section class="quest objres">${head}
+    ${r.sure ? "" : `<p class="small">Mora n’est pas sûr du modèle exact.</p>`}${r.details ? `<p>${esc(r.details)}</p>` : ""}${prices ? `<p class="oprices">${prices} <span class="small">(ordre de prix)</span></p>` : ""}
+    ${links}<p class="small">Mots-clés : ${esc(r.keywords)}${r.alternatives.length ? `. À essayer aussi : ${r.alternatives.map((a) => `<button class="linkbtn" data-alt="${esc(a)}">${esc(a)}</button>`).join(", ")}` : ""}</p>
+    ${r.deals.length ? `<h3>Bons plans Dealabs</h3><p class="small">Un bon plan peut être terminé : vérifie sur la page.</p>${r.deals.map((d) => offerHTML(d, o.budget)).join("")}` : r.dealsOk ? "" : `<p class="small">Dealabs n’a pas répondu cette fois.</p>`}
+    ${r.offers.length ? `<h3>Trouvé sur le web</h3><p class="small">Prix et disponibilité à vérifier : une annonce peut déjà être vendue.</p>${r.offers.map((d) => offerHTML(d, o.budget)).join("")}` : o.tokens ? `<p class="small">Aucune offre précise trouvée sur le web. Les boutons ci-dessus restent le plus sûr.</p>` : ""}</section>`;
+}
+function renderObjects() {
+  $("#objForm button[type=submit]").disabled = state.objects.some((o) => o.status === "running");
+  $("#objList").innerHTML = state.objects.map(objectHTML).join("") || `<p class="small">Tes recherches d’objets apparaîtront ici. Elles ne changent pas ton fil.</p>`;
+}
+$("#objList").addEventListener("click", async (e) => {
+  const del = e.target.closest("[data-delo]"), alt = e.target.closest("[data-alt]");
+  if (del) { try { await api(`/objects/${del.dataset.delo}`, { method: "DELETE" }); } catch (err) { toast(err.message); } loadObjects(); }
+  if (alt) { $("#objIn").value = alt.dataset.alt; $("main").scrollTop = 0; $("#objIn").focus(); }
+});
+// Photo réduite à 1 280 px avant l'envoi : assez pour lire une étiquette, sans gaspiller de quota.
+async function shrinkPhoto(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85);
+}
+function setPhoto(url) {
+  objPhoto = url; $("#objPhoto").value = "";
+  $("#objPreview").hidden = !url; $("#objPhotoLabel").textContent = url ? "Changer la photo" : "Ajouter une photo";
+  if (url) $("#objPreview img").src = url; else $("#objPreview img").removeAttribute("src");
+}
+$("#objPhoto").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { setPhoto(await shrinkPhoto(f)); } catch { setPhoto(null); toast("Photo illisible. Essaie avec une image JPEG ou PNG."); }
+});
+$("#objPreview button").onclick = () => setPhoto(null);
+$("#objForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = $("#objIn").value.trim();
+  if (!q && !objPhoto) return toast("Décris l’objet ou ajoute une photo.");
+  try {
+    const o = await api("/objects", { method: "POST", body: { q, budget: Number($("#objBudget").value) || 0, image: objPhoto } });
+    state.objects.unshift(o); $("#objIn").value = ""; setPhoto(null); renderObjects();
+    state.status.hunting = wasHunting = true; pollStatus();
+  } catch (err) { toast(err.message); }
+});
 
 /* ---------------- Réglages : apparence ---------------- */
 // Palettes définies dans themes.css (attribut data-palette). Pour en ajouter une : un bloc dans themes.css + une ligne ici.
@@ -854,7 +927,7 @@ function fmtTok(n) {
   return n < 1000 ? f(n, 0) : n < 1e6 ? `${f(n / 1e3, n < 1e4 ? 1 : 0)} k` : `${f(n / 1e6, 1)} M`;
 }
 const fmtCost = (c) => (c || 0) < 0.01 ? (c ? "< 0,01 $" : "0 $") : `${(c).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
-const KIND_LABEL = { fil: "Fil", ponctuelle: "Recherche ponctuelle", traduction: "Traduction des titres" };
+const KIND_LABEL = { fil: "Fil", ponctuelle: "Recherche ponctuelle", objet: "Recherche d’objet", traduction: "Traduction des titres" };
 function renderUsage(u) {
   const box = $("#usage"); if (!box) return;
   const sub = u.backend === "claude-code"
@@ -941,7 +1014,7 @@ function showTab(v) {
   if (v === "themes") { loadAccount(); loadHidden(); loadMe(); loadDirect(); }
   if (v === "stats") loadStats();
   if (v === "feed" && state.keptSeg === "liked") loadLiked();
-  if (v === "quest") { loadQuests(); setTimeout(() => $("#questIn").focus(), 50); }
+  if (v === "quest") { loadQuests(); loadObjects(); setTimeout(() => $(state.questSeg === "object" ? "#objIn" : "#questIn").focus(), 50); }
 }
 document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => showTab(b.dataset.v)));
 
@@ -1160,9 +1233,9 @@ function renderUsers() {
     const r = await api("/stream");
     state.stream = r.items; state.status = r;
     renderStream();
-    await Promise.all([loadKept(), loadThemes(), loadAccount(), loadPrefs(), loadHidden(), loadQuests(), loadMe()]);
+    await Promise.all([loadKept(), loadThemes(), loadAccount(), loadPrefs(), loadHidden(), loadQuests(), loadObjects(), loadMe()]);
     checkSentinel();
-    if (r.refreshing || r.translating || r.questing) { wasQuesting = !!r.questing; pollStatus(); }
+    if (r.refreshing || r.translating || r.questing || r.hunting) { wasQuesting = !!r.questing; wasHunting = !!r.hunting; pollStatus(); }
   } catch (e) {
     $("#stream").innerHTML = `<div class="empty-stream">Impossible de joindre le serveur Mora. Vérifie qu’il tourne (<code>npm start</code>).</div>`;
   }

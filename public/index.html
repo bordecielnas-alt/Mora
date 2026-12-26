@@ -71,9 +71,27 @@
 
     <section class="view" id="v-quest" hidden>
       <h2>Recherche ponctuelle</h2>
+      <div class="seg" id="questSeg" role="tablist" aria-label="Que chercher">
+        <button role="tab" data-s="content" aria-selected="true">Contenus</button><button role="tab" data-s="object" aria-selected="false">Objet</button></div>
+      <div id="contentPane">
       <p class="sub">Une envie précise, sans créer de thème. Ex. « les JO d’hiver cette semaine ».</p>
       <form class="addtheme quest-form" id="questForm"><input id="questIn" placeholder="Trouve-moi…" autocomplete="off" maxlength="200"><button class="btn" type="submit">Chercher</button></form>
       <div id="questList"></div>
+      </div>
+      <div id="objectPane" hidden>
+        <p class="sub">Un objet précis à acheter, neuf ou d’occasion. Décris-le, ajoute une photo, ou les deux.</p>
+        <form class="block objform" id="objForm">
+          <textarea id="objIn" rows="2" maxlength="300" placeholder="Ex. lampe champignon orange années 70" aria-label="Description de l’objet"></textarea>
+          <div class="objrow">
+            <label class="btn ghost" for="objPhoto" id="objPhotoLabel">Ajouter une photo</label>
+            <input type="file" id="objPhoto" accept="image/*" class="vh">
+            <span class="objbudget"><input id="objBudget" type="number" min="0" step="1" inputmode="numeric" placeholder="Budget" aria-label="Budget maximum en euros"> €</span>
+          </div>
+          <div class="objpreview" id="objPreview" hidden><img alt="Photo de l’objet"><button type="button" class="linkbtn">Retirer la photo</button></div>
+          <button class="btn" type="submit">Chercher</button>
+        </form>
+        <div id="objList"></div>
+      </div>
     </section>
 
     <section class="view" id="v-stats" hidden>

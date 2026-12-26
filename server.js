@@ -24,6 +24,7 @@ const { als, current } = await import("./lib/context.js");
 const { Auth } = await import("./lib/auth.js");
 const { nuitRoutes, flushNuit } = await import("./lib/nuit.js");
 const { linksView, setReddit, resolveChannel } = await import("./lib/links.js");
+const { findObject, siteLinks } = await import("./lib/objects.js");
 const { collectDirect, DIRECT_HOURS } = await import("./lib/sources.js");
 
 const PORT = Number(process.env.PORT || 3000);
@@ -68,7 +69,7 @@ const tag = () => (U()?.label ? `[${U().label}] ` : "");
 const log = (...a) => console.log(tag() + a.join(" "));
 const logErr = (...a) => console.error(tag() + a.join(" "));
 function makeCtx(dir, claudeDir, label) {
-  const ctx = { dir, claudeDir, label, store: new Store(dir), refreshing: null, lastAttempt: 0, questing: null, translating: null, claude: {} };
+  const ctx = { dir, claudeDir, label, store: new Store(dir), refreshing: null, lastAttempt: 0, questing: null, hunting: null, translating: null, claude: {} };
   als.run(ctx, firstRun);
   return ctx;
 }
@@ -214,6 +215,31 @@ async function runQuest(quest) {
 }
 const questView = (q) => ({ ...q, items: S().items.filter((i) => i.quest === q.id && ["quest", "keep", "shown"].includes(i.status)).map(pub) });
 
+// ---------- recherche d'objets ----------
+async function runObject(o, image) {
+  const u = U();
+  log(`Recherche d’objet : ${o.q || "photo"}`);
+  const count = (usage, added, fail = "") => recordUsage(S(), usage, { kind: "objet", label: (o.q || "photo") + fail, added, backend: BACKEND });
+  try {
+    const { result, usage } = await findObject(S(), { q: o.q, budget: o.budget, image }, aiReady() ? BACKEND : null);
+    o.result = result; o.status = "done";
+    o.tokens = count(usage, result.offers.length)?.tokens;
+  } catch (e) {
+    count(e?.usage, 0, " (échec)");
+    o.status = "error"; o.error = String(e?.message || e);
+    logErr("Échec de la recherche d’objet :", o.error);
+  } finally {
+    u.hunting = null;
+    u.store.save();
+  }
+}
+// Les liens vers les sites sont recalculés à l'affichage (rien à migrer si un site change d'adresse).
+function objectView(o) {
+  if (o.status === "running" && U().hunting !== o.id) o = { ...o, status: "error", error: "Mora a redémarré pendant la recherche. Relance-la." };
+  const q = o.result?.keywords || o.q;
+  return { ...o, links: q ? siteLinks(q, o.budget) : [] };
+}
+
 // ---------- export Markdown ----------
 function keptMarkdown() {
   const kept = S().items.filter((i) => i.status === "keep").sort((a, b) => (b.decidedAt || "").localeCompare(a.decidedAt || ""));
@@ -318,7 +344,7 @@ function nextRefresh() {
 }
 function status() {
   return {
-    mode: aiReady() ? "ia" : "demo", backend: BACKEND, needsLogin: BACKEND === "claude-code" && !account.accountStatus().loggedIn, model: BACKEND_LABEL, refreshing: !!U().refreshing, translating: !!U().translating, questing: !!U().questing, pending: pending(),
+    mode: aiReady() ? "ia" : "demo", backend: BACKEND, needsLogin: BACKEND === "claude-code" && !account.accountStatus().loggedIn, model: BACKEND_LABEL, refreshing: !!U().refreshing, translating: !!U().translating, questing: !!U().questing, hunting: !!U().hunting, pending: pending(),
     lastRefresh: S().lastRefresh, lastError: S().lastError, decisions: S().decisions, version: VERSION,
     autoHours: userHours(), nextRefresh: nextRefresh(),
   };
@@ -402,6 +428,28 @@ const routes = [
   ["DELETE", /^\/api\/quests\/([\w-]+)$/, (m) => {
     S().quests = S().quests.filter((q) => q.id !== m[1] || q.status === "running");
     S().items = S().items.filter((i) => !(i.quest === m[1] && i.status === "quest"));
+    U().store.save();
+    return { ok: true };
+  }],
+
+  ["GET", /^\/api\/objects$/, () => S().objects.slice(-12).reverse().map(objectView)],
+  ["POST", /^\/api\/objects$/, (m, body) => {
+    const q = String(body.q || "").trim().slice(0, 300);
+    const img = body.image ? String(body.image).match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/) : null;
+    if (body.image && !img) throw httpErr(400, "Photo illisible. Essaie avec une image JPEG ou PNG.");
+    if (!q && !img) throw httpErr(400, "Décris l’objet ou ajoute une photo.");
+    if (!q && !aiReady()) throw httpErr(400, "Pour chercher avec une photo seule, connecte d’abord ton compte Claude dans l’onglet Réglages.");
+    if (U().hunting) throw httpErr(409, "Une recherche d’objet est déjà en cours.");
+    const budget = Math.min(1e6, Math.max(0, Math.round(Number(body.budget) || 0)));
+    const o = { id: crypto.randomUUID(), q, budget, photo: !!img, at: new Date().toISOString(), status: "running" };
+    U().hunting = o.id;
+    S().objects = [...S().objects, o].slice(-12);
+    U().store.save();
+    runObject(o, img && { type: img[1], data: img[2] }); // la photo n'est pas enregistrée
+    return objectView(o);
+  }],
+  ["DELETE", /^\/api\/objects\/([\w-]+)$/, (m) => {
+    S().objects = S().objects.filter((o) => o.id !== m[1] || U().hunting === o.id);
     U().store.save();
     return { ok: true };
   }],
@@ -622,10 +670,11 @@ function send(res, code, data) {
   res.end(JSON.stringify(data));
 }
 const redirect = (res, to) => { res.writeHead(302, { location: to, "cache-control": "no-store" }); res.end(); };
-async function readBody(req) {
+async function readBody(req, max = 1e5) {
   if (!["POST", "PATCH", "DELETE"].includes(req.method)) return {};
-  let raw = "";
-  for await (const chunk of req) { raw += chunk; if (raw.length > 1e5) throw httpErr(413, "Requête trop grosse."); }
+  const chunks = []; let size = 0;
+  for await (const chunk of req) { chunks.push(chunk); if ((size += chunk.length) > max) throw httpErr(413, "Requête trop grosse."); }
+  const raw = Buffer.concat(chunks).toString("utf8");
   try { return raw ? JSON.parse(raw) : {}; } catch { throw httpErr(400, "Requête illisible."); }
 }
 const reply = (res, out) => (out?.error ? send(res, out.code || 400, { error: out.error }) : send(res, 200, out));
@@ -691,7 +740,7 @@ const server = http.createServer(async (req, res) => {
     }
     // Rien ne se modifie depuis un autre site (protection CSRF), y compris en mode local.
     if (!auth.sameOrigin(req)) return send(res, 403, { error: "Requête refusée (origine inconnue)." });
-    const body = await readBody(req);
+    const body = await readBody(req, pathname === "/api/objects" && (!auth.enabled || s) ? 3e6 : 1e5); // 3 Mo : la photo d'un objet
     if (pathname.startsWith("/api/auth/") || pathname === "/api/users" || pathname.startsWith("/api/users/")) return await authApi(req, res, pathname, body);
     if (auth.enabled && !s) return send(res, 401, { error: "Connecte-toi.", auth: true });
 

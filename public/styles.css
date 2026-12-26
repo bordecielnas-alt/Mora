@@ -356,3 +356,28 @@ h2.h3{margin-top:22px;font-size:17px}
 #linksBlock ol{padding-left:18px;margin:8px 0;display:flex;flex-direction:column;gap:4px}
 #linksBlock code{font-family:var(--f-mono);font-size:12px;background:var(--sunk);padding:1px 5px;border-radius:4px}
 #linksBlock .addtheme{flex-wrap:wrap}
+
+/* --- Recherche d'objets --- */
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.objrow label:has(+ .vh:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.objform textarea,.objbudget input{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;background:var(--bg);color:var(--ink);width:100%}
+.objform textarea{resize:vertical}
+.objrow{display:flex;gap:10px;align-items:center;position:relative}
+.objrow label.btn{cursor:pointer;flex:1;text-align:center;white-space:nowrap}
+.objbudget{display:flex;align-items:center;gap:6px;flex:1;min-width:0;color:var(--muted)}
+.objpreview{display:flex;align-items:center;gap:12px}
+.objpreview[hidden]{display:none}
+.objpreview img{width:72px;height:72px;object-fit:cover;border-radius:10px;background:var(--sunk)}
+#objList{margin-top:14px}
+.objres p{margin:0 0 8px}
+.objres h3{font-family:var(--f-display);font-size:14.5px;margin:16px 0 6px}
+.oprices b{font-family:var(--f-mono);font-weight:500}
+.sitelinks{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.sitelinks a{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 13px;font-size:13.5px;font-weight:600;color:var(--accent);text-decoration:none}
+.sitelinks a:hover{border-color:var(--accent)}
+.offer{display:flex;gap:12px;align-items:center;background:var(--surface);border-radius:12px;padding:10px 12px;margin-top:8px;color:var(--ink);text-decoration:none}
+.offer img{width:52px;height:52px;object-fit:cover;border-radius:8px;flex:none;background:var(--sunk)}
+.offer .otxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.offer .otxt b{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.offer .oprice{font-family:var(--f-mono);font-size:13.5px;color:var(--accent);white-space:nowrap}
+.offer .oprice.over{color:var(--toss)}
